@@ -1,0 +1,221 @@
+/**
+ * Athlete dashboard — Google Sheets back end
+ * Deploy: Extensions > Apps Script, paste, then Deploy > New deployment > Web app
+ *   Execute as: Me
+ *   Who has access: Anyone
+ * The /exec URL is a capability credential. Never commit it.
+ *
+ * Before first use:
+ *   1. Project Settings > Script Properties > add SHARED_SECRET = <long random string>
+ *   2. Run setupSheet() once from the editor to create tabs and headers
+ */
+
+// ---------------------------------------------------------------------------
+// SCHEMA — single source of truth. Column order here defines the Sheet.
+// sRPE is CR-10 (0-10). Dates are YYYY-MM-DD strings, stored as text so that
+// Sheets cannot silently reinterpret them by locale or timezone.
+// ---------------------------------------------------------------------------
+const SCHEMA = {
+  Blocks: ['block_id', 'name', 'start_date', 'end_date', 'phase', 'intent',
+           'target_weekly_load_au', 'notes'],
+
+  Sessions: ['session_id', 'date', 'modality', 'label', 'planned_minutes',
+             'planned_srpe', 'completed_minutes', 'completed_srpe', 'status',
+             'notes'],
+
+  Checkins: ['date', 'submitted_at', 'sleep_hours', 'sleep_quality', 'energy',
+             'soreness', 'stress', 'hrv_sdnn_ms', 'resting_hr_bpm', 'illness',
+             'notes', 'source'],
+
+  // time_of_day preserves the morning/evening split used by prep_app. Morning
+  // pain on waking and evening pain after load are different measurements, so
+  // collapsing them to one value per day would discard half the history.
+  Pain: ['date', 'time_of_day', 'area', 'severity', 'quality', 'limits_training', 'notes'],
+
+  Tests: ['date', 'test_id', 'value', 'units', 'conditions', 'notes'],
+
+  Gates: ['gate_id', 'name', 'category', 'test_id', 'operator',
+          'criterion_value', 'units', 'target_date', 'standard_source'],
+
+  Competitions: ['comp_id', 'name', 'start_date', 'end_date', 'priority',
+                 'travel_start', 'travel_end', 'location', 'timezone', 'type',
+                 'date_status'],
+
+  Creatine: ['date', 'taken', 'dose_g'],
+
+  // Written by the Apple Health Shortcut. Kept separate from Checkins so an
+  // automated push can never overwrite something entered by hand.
+  HealthDaily: ['date', 'hrv_sdnn_ms', 'resting_hr_bpm', 'sleep_asleep_minutes',
+                'sleep_inbed_minutes', 'steps', 'workout_minutes', 'hk_types',
+                'received_at', 'source']
+};
+
+// Tabs where a later write replaces the earlier row matching these columns,
+// rather than appending a duplicate. Sessions are deliberately absent: more
+// than one session per day is normal.
+const UPSERT_KEYS = {
+  Checkins:    ['date'],
+  HealthDaily: ['date'],
+  Creatine:    ['date'],
+  Pain:        ['date', 'time_of_day', 'area']
+};
+
+const DATE_COLUMNS = ['date', 'start_date', 'end_date', 'travel_start',
+                      'travel_end', 'target_date'];
+
+// ---------------------------------------------------------------------------
+// Setup
+// ---------------------------------------------------------------------------
+function setupSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(SCHEMA).forEach(function (tab) {
+    let sheet = ss.getSheetByName(tab);
+    if (!sheet) sheet = ss.insertSheet(tab);
+    const headers = SCHEMA[tab];
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    headers.forEach(function (h, i) {
+      if (DATE_COLUMNS.indexOf(h) !== -1) {
+        sheet.getRange(1, i + 1, sheet.getMaxRows()).setNumberFormat('@');
+      }
+    });
+  });
+  return 'Created or verified ' + Object.keys(SCHEMA).length + ' tabs';
+}
+
+// ---------------------------------------------------------------------------
+// Read
+// ---------------------------------------------------------------------------
+function doGet(e) {
+  try {
+    const params = (e && e.parameter) || {};
+    if (params.action !== 'bootstrap') return json({ ok: false, error: 'unknown action' });
+
+    const since = params.since || '';
+    const out = { ok: true, serverTime: new Date().toISOString(), data: {} };
+    Object.keys(SCHEMA).forEach(function (tab) {
+      out.data[tab] = readTab(tab, since);
+    });
+    return json(out);
+  } catch (err) {
+    return json({ ok: false, error: String(err) });
+  }
+}
+
+function readTab(tab, since) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+
+  const values = sheet.getDataRange().getDisplayValues();
+  const headers = values[0];
+  const dateIdx = headers.indexOf('date');
+
+  const rows = [];
+  for (let r = 1; r < values.length; r++) {
+    if (values[r].join('') === '') continue;
+    if (since && dateIdx !== -1 && values[r][dateIdx] && values[r][dateIdx] < since) continue;
+    const row = {};
+    headers.forEach(function (h, c) { row[h] = values[r][c]; });
+    rows.push(row);
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+// Write
+// ---------------------------------------------------------------------------
+const ACTION_TO_TAB = {
+  health: 'HealthDaily',
+  checkin: 'Checkins',
+  pain: 'Pain',
+  test: 'Tests',
+  session: 'Sessions',         // append a new session
+  session_update: 'Sessions',  // amend an existing one by session_id
+  creatine: 'Creatine'
+};
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+
+    const body = JSON.parse(e.postData.contents);
+    const expected = PropertiesService.getScriptProperties().getProperty('SHARED_SECRET');
+    if (!expected || body.secret !== expected) {
+      return json({ ok: false, error: 'unauthorised' });
+    }
+
+    const tab = ACTION_TO_TAB[body.action];
+    if (!tab) return json({ ok: false, error: 'unknown action: ' + body.action });
+
+    const payload = body.payload || {};
+    if (!payload.date) return json({ ok: false, error: 'payload.date required' });
+
+    // Stamp arrival server-side. The dashboard reports staleness from these,
+    // so they must not depend on the client choosing to send them.
+    const now = new Date().toISOString();
+    if (tab === 'HealthDaily' && !payload.received_at) payload.received_at = now;
+    if (tab === 'Checkins' && !payload.submitted_at) payload.submitted_at = now;
+
+    // session_update targets an existing planned row by session_id.
+    if (body.action === 'session_update') {
+      const updated = updateSessionById(payload);
+      return json({ ok: updated, error: updated ? null : 'session_id not found',
+                    serverTime: new Date().toISOString() });
+    }
+
+    writeRow(tab, payload, UPSERT_KEYS[tab] || null);
+    return json({ ok: true, serverTime: new Date().toISOString() });
+
+  } catch (err) {
+    return json({ ok: false, error: String(err) });
+  } finally {
+    try { lock.releaseLock(); } catch (ignored) {}
+  }
+}
+
+function writeRow(tab, payload, keyColumns) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
+  if (!sheet) throw new Error('missing tab: ' + tab);
+
+  const headers = SCHEMA[tab];
+  const row = headers.map(function (h) {
+    return payload[h] === undefined || payload[h] === null ? '' : payload[h];
+  });
+
+  if (keyColumns && sheet.getLastRow() > 1) {
+    const existing = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues();
+    const wanted = keyColumns.map(function (k) { return String(payload[k] === undefined ? '' : payload[k]); }).join('\u0000');
+    for (let i = 0; i < existing.length; i++) {
+      const found = keyColumns.map(function (k) { return existing[i][headers.indexOf(k)]; }).join('\u0000');
+      if (found === wanted) {
+        sheet.getRange(i + 2, 1, 1, headers.length).setValues([row]);
+        return;
+      }
+    }
+  }
+  sheet.appendRow(row);
+}
+
+function updateSessionById(payload) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Sessions');
+  const headers = SCHEMA.Sessions;
+  const idIdx = headers.indexOf('session_id');
+  if (sheet.getLastRow() < 2) return false;
+
+  const ids = sheet.getRange(2, idIdx + 1, sheet.getLastRow() - 1, 1).getDisplayValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (ids[i][0] === String(payload.session_id)) {
+      headers.forEach(function (h, c) {
+        if (payload[h] !== undefined) sheet.getRange(i + 2, c + 1).setValue(payload[h]);
+      });
+      return true;
+    }
+  }
+  return false;
+}
+
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}

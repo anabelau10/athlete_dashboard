@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+*.log
+
+# Nothing here should ever hold credentials: the Apps Script /exec URL and the
+# shared secret live in the browser's localStorage and in Script Properties,
+# never in the repository. If you find yourself wanting to ignore a file
+# because it contains a key, the key is in the wrong place.

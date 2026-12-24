@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Training Dashboard</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --bg:#ffffff; --surface:#f4f6f8; --surface2:#e9edf1; --text:#0b0d10;
+  --muted:#5a6672; --border:#c9d2da; --accent:#0066cc;
+  --go:#0a7d4a; --go-bg:#dff5ea; --mod:#8a5a00; --mod-bg:#fdf0d5;
+  --hold:#b3261e; --hold-bg:#fde8e6; --pain:#8a1c6b; --pain-bg:#fbe6f4;
+  --c-pitch:#0066cc; --c-gym:#8a5a00; --c-cond:#0a7d4a; --c-mob:#6b4ea8;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b0d10; --surface:#151a20; --surface2:#1e252e; --text:#f2f5f8;
+    --muted:#93a1b0; --border:#2c3642; --accent:#5aa9ff;
+    --go:#3ddc97; --go-bg:#0e2a20; --mod:#ffc048; --mod-bg:#2e2411;
+    --hold:#ff6b60; --hold-bg:#301614; --pain:#ff86d2; --pain-bg:#2b1024;
+    --c-pitch:#5aa9ff; --c-gym:#ffc048; --c-cond:#3ddc97; --c-mob:#b79cff;
+  }
+}
+html[data-theme="light"]{
+  --bg:#ffffff; --surface:#f4f6f8; --surface2:#e9edf1; --text:#0b0d10;
+  --muted:#5a6672; --border:#c9d2da; --accent:#0066cc;
+  --go:#0a7d4a; --go-bg:#dff5ea; --mod:#8a5a00; --mod-bg:#fdf0d5;
+  --hold:#b3261e; --hold-bg:#fde8e6; --pain:#8a1c6b; --pain-bg:#fbe6f4;
+  --c-pitch:#0066cc; --c-gym:#8a5a00; --c-cond:#0a7d4a; --c-mob:#6b4ea8;
+}
+html[data-theme="dark"]{
+  --bg:#0b0d10; --surface:#151a20; --surface2:#1e252e; --text:#f2f5f8;
+  --muted:#93a1b0; --border:#2c3642; --accent:#5aa9ff;
+  --go:#3ddc97; --go-bg:#0e2a20; --mod:#ffc048; --mod-bg:#2e2411;
+  --hold:#ff6b60; --hold-bg:#301614; --pain:#ff86d2; --pain-bg:#2b1024;
+  --c-pitch:#5aa9ff; --c-gym:#ffc048; --c-cond:#3ddc97; --c-mob:#b79cff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding-bottom:calc(58px + env(safe-area-inset-bottom));
+}
+header.top{
+  display:flex;align-items:center;gap:8px;padding:10px 14px;
+  padding-top:calc(10px + env(safe-area-inset-top));
+  border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:20;
+}
+header.top h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}
+header.top .sub{color:var(--muted);font-size:12px;margin-left:auto;text-align:right}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+main{padding:10px 14px;max-width:1280px;margin:0 auto}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
+.card h2{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:700}
+.row{display:flex;align-items:center;gap:8px}
+.big{font-size:26px;font-weight:800;letter-spacing:-.6px;line-height:1.1}
+.mono{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.xsmall{font-size:11px}
+.nodata{color:var(--muted);font-style:italic}
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;border:1px solid}
+.hr{height:1px;background:var(--border);margin:10px -12px}
+
+/* status: glyph + word + colour, never colour alone */
+.status{display:flex;align-items:center;gap:10px;border-radius:10px;padding:11px 12px;border:2px solid}
+.status .glyph{font-size:20px;line-height:1}
+.status .word{font-size:21px;font-weight:800;letter-spacing:.02em}
+.s-go{background:var(--go-bg);border-color:var(--go);color:var(--go)}
+.s-mod{background:var(--mod-bg);border-color:var(--mod);color:var(--mod)}
+.s-hold{background:var(--hold-bg);border-color:var(--hold);color:var(--hold)}
+.s-base{background:var(--surface2);border-color:var(--border);color:var(--text)}
+.s-pain{background:var(--pain-bg);border-color:var(--pain);color:var(--pain)}
+
+details.why{margin-top:8px}
+details.why>summary{font-size:12px;color:var(--accent);cursor:pointer;font-weight:600;list-style:none}
+details.why>summary::-webkit-details-marker{display:none}
+details.why>summary::before{content:"\25B8 ";display:inline-block;transition:transform .15s}
+details.why[open]>summary::before{transform:rotate(90deg)}
+table.rules{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
+table.rules th,table.rules td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);vertical-align:top}
+table.rules th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+table.rules td.fire{font-weight:700}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;background:var(--surface2);padding:1px 4px;border-radius:4px}
+
+nav.tabs{
+  position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);
+  border-top:1px solid var(--border);z-index:30;padding-bottom:env(safe-area-inset-bottom);
+}
+nav.tabs button{flex:1;padding:9px 2px 7px;font-size:10.5px;font-weight:600;color:var(--muted);border-top:2px solid transparent}
+nav.tabs button[aria-current="page"]{color:var(--accent);border-top-color:var(--accent)}
+nav.tabs .ico{display:block;font-size:16px;line-height:1.1}
+
+.cta{
+  display:block;width:100%;background:var(--accent);color:#fff;border-radius:11px;
+  padding:13px;font-weight:800;font-size:15px;text-align:center;margin-top:2px;
+}
+html[data-theme="dark"] .cta,:root:not([data-theme="light"]) .cta{color:#06121f}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .cta{color:#fff}}
+
+/* check-in */
+.field{margin-bottom:13px}
+.field label{display:block;font-size:12px;font-weight:700;margin-bottom:5px}
+.field .hint{font-weight:400;color:var(--muted);font-size:11px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{
+  flex:1 1 0;min-width:34px;padding:9px 2px;border:1px solid var(--border);border-radius:8px;
+  background:var(--bg);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:42px;height:42px;border:1px solid var(--border);border-radius:9px;font-size:19px;font-weight:700;background:var(--bg)}
+.stepper .val{font-size:19px;font-weight:800;min-width:66px;text-align:center;font-variant-numeric:tabular-nums}
+input[type=number],input[type=text],select,textarea{
+  width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;
+  background:var(--bg);color:var(--text);font:inherit
+}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+
+/* charts */
+.chartwrap{position:relative}
+svg.chart{width:100%;height:auto;display:block;touch-action:pan-y}
+svg.chart text{fill:var(--muted);font-size:10px;font-family:inherit}
+svg.chart .grid{stroke:var(--border);stroke-width:1}
+svg.chart .ln7{stroke:var(--text);stroke-width:2;fill:none}
+svg.chart .ln28{stroke:var(--muted);stroke-width:2;fill:none;stroke-dasharray:5 4}
+.tip{
+  position:absolute;pointer-events:none;background:var(--text);color:var(--bg);
+  padding:6px 8px;border-radius:7px;font-size:11px;line-height:1.35;white-space:nowrap;
+  opacity:0;transition:opacity .1s;z-index:5;font-variant-numeric:tabular-nums;
+}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:7px;font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.sw{width:9px;height:9px;border-radius:2px;display:inline-block}
+.dash{width:14px;height:0;border-top:2px dashed var(--muted);display:inline-block}
+.solid{width:14px;height:0;border-top:2px solid var(--text);display:inline-block}
+
+@media (min-width:900px){
+  body{padding-bottom:0}
+  main{padding:16px 24px}
+  nav.tabs{position:static;border-top:none;border-bottom:1px solid var(--border);max-width:1280px;margin:0 auto}
+  nav.tabs button{flex:0 0 auto;padding:11px 18px;font-size:13px;border-top:none;border-bottom:2px solid transparent}
+  nav.tabs button[aria-current="page"]{border-bottom-color:var(--accent);border-top-color:transparent}
+  nav.tabs .ico{display:none}
+  #view-today,#view-body,#view-review{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start}
+  #view-today .span2,#view-body .span2,#view-review .span2{grid-column:span 2}
+  #view-today .span3,#view-body .span3,#view-review .span3{grid-column:span 3}
+  .cta{max-width:320px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="hdr-date">—</h1>
+  <button id="themeBtn" class="small muted" aria-label="Toggle colour theme">◑</button>
+  <button id="dataBtn" class="small muted" aria-label="Data and connection settings">⚙</button>
+  <div class="sub" id="hdr-sync">not synced</div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="today"  aria-current="page"><span class="ico">◎</span>Today</button>
+  <button data-tab="checkin"><span class="ico">✎</span>Check-in</button>
+  <button data-tab="load"><span class="ico">▦</span>Load</button>
+  <button data-tab="body"><span class="ico">♡</span>Body</button>
+  <button data-tab="review"><span class="ico">▤</span>Review</button>
+</nav>
+
+<main>
+  <div id="view-today"></div>
+  <div id="view-checkin" hidden></div>
+  <div id="view-load" hidden></div>
+  <div id="view-body" hidden></div>
+  <div id="view-review" hidden></div>
+  <div id="view-data" hidden></div>
+</main>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   CONFIG — every threshold is tagged:
+     [EVIDENCE]  = supported by published sport-science literature
+     [HEURISTIC] = a sensible starting point, not validated. Tune from your
+                   own data once a baseline exists.
+     [RULE]      = a hard rule you specified; not derived from data
+   ========================================================================= */
+const CONFIG = {
+
+  // --- Competitions -------------------------------------------------------
+  // date_status: confirmed | provisional | tbc
+  // Rows in the Sheet's Competitions tab override this seed list entirely.
+  // Only events you are confirmed to be attending belong here: an invented
+  // fixture produces an invented countdown.
+  competitions: [
+    { comp_id:'WU24-2027', name:'WFDF WU24 Worlds',
+      start_date:'2027-06-19', end_date:'2027-06-26',
+      priority:'A', travel_start:'', travel_end:'',
+      location:'Logrono, Spain', timezone:'Europe/Madrid',
+      type:'tournament', date_status:'confirmed' }
+
+    // Club fixtures intentionally omitted until rosters are confirmed.
+    // UKU 2026-27 dates for reference when you are ready to add them:
+    //   2027-01-09  Club Women's Indoor Qualifier            confirmed
+    //   2027-01-23  Club Mixed Indoor Qualifier (to 01-24)   confirmed
+    //   2027-02-06  Club Open & Women's Indoor Nationals     confirmed
+    //   2027-02-27  Club Mixed Indoor Nationals (to 02-28)   confirmed
+    //   2027-03-20  Mixed Tour 1 (to 03-21)                  provisional
+    //   2027-05-15  Mixed Regionals (to 05-16)               provisional
+    //   2027-05-29  Windfarm Tour (to 05-30)                 provisional
+    //   2027-06-04  EUF Elite Invite (to 06-06)              confirmed
+    //   2027-07-17  Open & Women's Regionals (to 07-18)      provisional
+    //   2027-09-04  UKU Nationals (to 09-05)                 provisional
+  ],
+
+  // --- Training modalities ------------------------------------------------
+  modalities:[
+    {id:'pitch',       label:'Pitch',        colour:'--c-pitch'},
+    {id:'gym',         label:'Gym',          colour:'--c-gym'},
+    {id:'conditioning',label:'Conditioning', colour:'--c-cond'},
+    {id:'mobility',    label:'Mobility',     colour:'--c-mob'}
+  ],
+
+  // 'Shoulder' without a side exists because prep_app logged it that way.
+  // Migrated rows land there rather than being assigned an invented side.
+  painAreas:[
+    'Ankle L','Ankle R','Achilles L','Achilles R','Calf L','Calf R',
+    'Knee L','Knee R','Hamstring L','Hamstring R','Quad L','Quad R',
+    'Groin L','Groin R','Hip L','Hip R','Low back','Mid back',
+    'Shoulder','Shoulder L','Shoulder R','Neck','Wrist L','Wrist R','Other'
+  ],
+
+  thresholds:{
+    // Load -----------------------------------------------------------------
+    // Session load = sRPE (CR-10) x duration in minutes.
+    // [EVIDENCE] Foster et al. 2001, session-RPE method.
+    acuteWindowDays:   7,   // [EVIDENCE] conventional acute window
+    chronicWindowDays:28,   // [EVIDENCE] conventional chronic window
+
+    // Data sufficiency ------------------------------------------------------
+    minDaysForStatus:  14,  // [RULE] below this, show "building baseline"
+    minDaysForACWR:    28,  // [EVIDENCE] ratio is meaningless without a
+                            //            full chronic window
+    minDaysForHRV:     30,  // [HEURISTIC] SDNN baseline needs ~30 nights
+
+    // Readiness: HOLD -------------------------------------------------------
+    painHold:           7,  // [HEURISTIC] 0-10
+    sleepHoldHours:     4,  // [HEURISTIC]
+
+    // Readiness: MODIFY -----------------------------------------------------
+    painModify:         4,  // [HEURISTIC] 0-10
+    sleepModifyHours:   6,  // [HEURISTIC]
+    sorenessModify:     7,  // [HEURISTIC] 0-10
+    stressModify:       4,  // [HEURISTIC] 1-5 scale, >= triggers
+    energyModify:       2,  // [HEURISTIC] 1-5 scale, <= triggers
+    rhrModifyDelta:     7,  // [HEURISTIC] bpm above 7-day baseline
+    hrvSdMultiplier:    1,  // [HEURISTIC] SDs below baseline mean
+    hrvConsecutiveDays: 2,  // [HEURISTIC]
+
+    // Hard scheduling rules -------------------------------------------------
+    precompHours:      48,  // [RULE] high load inside this window = remove
+    highLoadSrpe:       8,  // [HEURISTIC] what counts as a hard session
+    highLoadAU:       600,  // [HEURISTIC] or this much session load
+    hardRulePriorities:['A','B'], // [RULE] which comps trigger the 48h rule
+
+    // Pain ------------------------------------------------------------------
+    painPhysioDays:     3,  // [HEURISTIC] days persisting before suggesting
+    painPhysioSeverity: 4,  // [HEURISTIC] a physio referral
+
+    // Weekly review ---------------------------------------------------------
+    loadSpikePct:      30,  // [HEURISTIC] week-on-week rise that prompts a note.
+                            //   The familiar "10% rule" is widely repeated but
+                            //   poorly evidenced, so it is not used here.
+    loadDropPct:       40,  // [HEURISTIC] fall that prompts a detraining note
+    monotonyHigh:     2.0,  // [HEURISTIC] Foster's suggested caution level
+    sleepLowAvgHours:   7,  // [HEURISTIC] 7-day mean below this is flagged
+    minValuesForRange: 14   // [HEURISTIC] values needed before a personal
+                            //   normal range is drawn at all
+  },
+
+  // Recovery metrics. 'better' sets which direction is favourable, used only
+  // for labelling trends — never to score or rank the athlete.
+  recoveryMetrics:[
+    {key:'sleep_hours',    label:'Sleep',         units:'h',   source:'checkin', better:'high'},
+    {key:'sleep_quality',  label:'Sleep quality', units:'/5',  source:'checkin', better:'high'},
+    {key:'energy',         label:'Energy',        units:'/5',  source:'checkin', better:'high'},
+    {key:'soreness',       label:'Soreness',      units:'/10', source:'checkin', better:'low'},
+    {key:'stress',         label:'Stress',        units:'/5',  source:'checkin', better:'low'},
+    {key:'hrv_sdnn_ms',    label:'HRV (SDNN)',    units:'ms',  source:'both',    better:'high'},
+    {key:'resting_hr_bpm', label:'Resting HR',    units:'bpm', source:'both',    better:'low'}
+  ],
+
+  // Cycled for pain areas in the overlay chart.
+  painPalette:['#ff6b60','#ffc048','#b79cff','#3ddc97','#5aa9ff','#ff86d2'],
+
+  // ACWR is shown as descriptive context only. The ratio's relationship with
+  // injury is methodologically contested (coupled rolling averages introduce
+  // regression-to-the-mean artefacts), so no "sweet spot" band is drawn and
+  // no risk language is used anywhere in this app.
+  showACWR:true
+};
+
+/* =========================================================================
+   Dates — all internal dates are 'YYYY-MM-DD' local strings.
+   ========================================================================= */
+const DAY_MS = 86400000;
+const WEEKDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function iso(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0')
+       + '-' + String(d.getDate()).padStart(2,'0');
+}
+function parseISO(s){
+  const p = String(s||'').split('-');
+  if (p.length !== 3) return null;
+  const d = new Date(+p[0], +p[1]-1, +p[2]);
+  return isNaN(d) ? null : d;
+}
+function today(){ return iso(new Date()); }
+function addDays(s,n){ const d=parseISO(s); if(!d) return null; d.setDate(d.getDate()+n); return iso(d); }
+function diffDays(a,b){ // b - a, in whole days
+  const da=parseISO(a), db=parseISO(b);
+  if(!da||!db) return null;
+  return Math.round((db-da)/DAY_MS);
+}
+function weekdayOf(s){ const d=parseISO(s); return d ? WEEKDAYS[d.getDay()] : '?'; }
+function prettyDate(s){
+  const d=parseISO(s); if(!d) return s||'—';
+  return WEEKDAYS[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()];
+}
+function rangeOfDays(endDate, n){
+  const out=[];
+  for(let i=n-1;i>=0;i--) out.push(addDays(endDate,-i));
+  return out;
+}
+function isoWeekKey(s){
+  const d=parseISO(s);
+  const t=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  t.setDate(t.getDate()+4-(t.getDay()||7));
+  const y0=new Date(t.getFullYear(),0,1);
+  const wk=Math.ceil(((t-y0)/DAY_MS+1)/7);
+  return t.getFullYear()+'-W'+String(wk).padStart(2,'0');
+}
+
+/* =========================================================================
+   Numbers
+   ========================================================================= */
+function num(v){
+  if (v===null || v===undefined || v==='') return null;
+  const n = Number(String(v).replace(/[^0-9.\-]/g,''));
+  return isNaN(n) ? null : n;
+}
+function sum(a){ return a.reduce(function(x,y){return x+y;},0); }
+function mean(a){ return a.length ? sum(a)/a.length : null; }
+function sd(a){
+  if (a.length < 2) return null;
+  const m = mean(a);
+  return Math.sqrt(sum(a.map(function(v){return (v-m)*(v-m);}))/(a.length-1));
+}
+function fmtAU(n){ return n===null ? '—' : Math.round(n).toLocaleString('en-GB'); }
+function fmt1(n){ return n===null ? '—' : (Math.round(n*10)/10).toFixed(1); }
+
+/* =========================================================================
+   Store — credentials and the last successful fetch, device-local only.
+   ========================================================================= */
+const KEY = { url:'ad.url', secret:'ad.secret', data:'ad.data', fetched:'ad.fetched', theme:'ad.theme' };
+const Store = {
+  get:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del:function(k){ try{ localStorage.removeItem(k); }catch(e){} },
+  getJSON:function(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } },
+  setJSON:function(k,v){ this.set(k, JSON.stringify(v)); }
+};
+
+/* =========================================================================
+   API — the service worker never caches these. Offline reads come from the
+   persisted copy of the last successful fetch, not from an HTTP cache.
+   ========================================================================= */
+const API = {
+  configured:function(){ return !!(Store.get(KEY.url) && Store.get(KEY.secret)); },
+
+  bootstrap:async function(){
+    const url = Store.get(KEY.url);
+    if (!url) throw new Error('not configured');
+    const r = await fetch(url + '?action=bootstrap&t=' + Date.now(), {cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'server error');
+    Store.setJSON(KEY.data, j.data);
+    Store.set(KEY.fetched, new Date().toISOString());
+    return j.data;
+  },
+
+  post:async function(action, payload){
+    const url = Store.get(KEY.url);
+    if (!url) throw new Error('not configured');
+    const r = await fetch(url, {
+      method:'POST',
+      // text/plain avoids a CORS preflight, which Apps Script cannot answer.
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({secret:Store.get(KEY.secret), action:action, payload:payload})
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'write failed');
+    return j;
+  }
+};
+
+/* =========================================================================
+   State
+   ========================================================================= */
+const EMPTY = {Blocks:[],Sessions:[],Checkins:[],Pain:[],Tests:[],Gates:[],
+               Competitions:[],Creatine:[],HealthDaily:[]};
+let DATA = Object.assign({}, EMPTY, Store.getJSON(KEY.data) || {});
+let TAB = 'today';
+
+function rows(tab){ return Array.isArray(DATA[tab]) ? DATA[tab] : []; }
+
+/* =========================================================================
+   Load model
+   ========================================================================= */
+// Session load = sRPE x minutes. Returns null when either input is missing,
+// so an unlogged session reads as "no data" rather than as zero.
+function sessionLoad(srpe, minutes){
+  const s = num(srpe), m = num(minutes);
+  if (s===null || m===null) return null;
+  return s * m;
+}
+
+function buildDaily(){
+  const map = {};
+  rows('Sessions').forEach(function(r){
+    const d = r.date;
+    if (!parseISO(d)) return;
+    if (!map[d]) map[d] = {completed:0, planned:0, byModality:{}, sessions:[], hasCompleted:false};
+    const mod = (r.modality||'other').toLowerCase();
+    const comp = sessionLoad(r.completed_srpe, r.completed_minutes);
+    const plan = sessionLoad(r.planned_srpe, r.planned_minutes);
+    if (comp !== null){
+      map[d].completed += comp;
+      map[d].byModality[mod] = (map[d].byModality[mod]||0) + comp;
+      map[d].hasCompleted = true;
+    }
+    if (plan !== null) map[d].planned += plan;
+    map[d].sessions.push(r);
+  });
+  return map;
+}
+
+// Rolling sum over the n days ending at endDate. Days with no logged session
+// contribute 0 load, which is correct: not training is zero load. That is
+// distinct from a day whose session was logged without an sRPE, which
+// contributes nothing and is reported separately as missing.
+function rollingSum(daily, endDate, n){
+  return sum(rangeOfDays(endDate,n).map(function(d){
+    return daily[d] ? daily[d].completed : 0;
+  }));
+}
+
+function loadSummary(daily, ref){
+  const t = CONFIG.thresholds;
+  const acute   = rollingSum(daily, ref, t.acuteWindowDays);
+  const chronic = rollingSum(daily, ref, t.chronicWindowDays);
+  const chronicWeekly = chronic / (t.chronicWindowDays / t.acuteWindowDays);
+  const daysOfData = distinctLoggedDays();
+  const dailyVals = rangeOfDays(ref, t.acuteWindowDays).map(function(d){
+    return daily[d] ? daily[d].completed : 0;
+  });
+  const s = sd(dailyVals), m = mean(dailyVals);
+  // Monotony explodes as SD approaches zero, so it is withheld rather than
+  // reported as a very large number.
+  const monotony = (s && s > 1) ? m/s : null;
+  return {
+    acute:acute, chronic:chronic, chronicWeekly:chronicWeekly,
+    acwr: daysOfData >= t.minDaysForACWR && chronicWeekly > 0 ? acute/chronicWeekly : null,
+    acwrBlockedReason: daysOfData < t.minDaysForACWR
+      ? 'needs ' + t.minDaysForACWR + ' days of load history (have ' + daysOfData + ')'
+      : (chronicWeekly <= 0 ? 'no chronic load yet' : null),
+    monotony:monotony,
+    strain: monotony ? acute*monotony : null,
+    daysOfData:daysOfData
+  };
+}
+
+function distinctLoggedDays(){
+  const s = {};
+  rows('Sessions').forEach(function(r){
+    if (parseISO(r.date) && sessionLoad(r.completed_srpe, r.completed_minutes) !== null) s[r.date]=1;
+  });
+  return Object.keys(s).length;
+}
+function distinctCheckinDays(){
+  const s = {};
+  rows('Checkins').forEach(function(r){ if (parseISO(r.date)) s[r.date]=1; });
+  return Object.keys(s).length;
+}
+
+/* =========================================================================
+   Competitions
+   ========================================================================= */
+function allComps(){
+  const fromSheet = rows('Competitions').filter(function(c){ return parseISO(c.start_date); });
+  const list = fromSheet.length ? fromSheet : CONFIG.competitions;
+  return list.slice().sort(function(a,b){ return a.start_date < b.start_date ? -1 : 1; });
+}
+function nextComp(ref){
+  return allComps().filter(function(c){
+    return (c.end_date || c.start_date) >= ref;
+  })[0] || null;
+}
+function isTravelDay(date){
+  return allComps().some(function(c){
+    if (!c.travel_start) return false;
+    const end = c.travel_end || c.travel_start;
+    return date >= c.travel_start && date <= end;
+  });
+}
+// The 48-hour rule, expressed in days because that is the resolution of the
+// data. A session on the day of, or either of the two days before, an A or B
+// competition falls inside the window.
+function precompWindow(date){
+  const t = CONFIG.thresholds;
+  const span = Math.ceil(t.precompHours/24);
+  let hit = null;
+  allComps().forEach(function(c){
+    if (t.hardRulePriorities.indexOf(String(c.priority).toUpperCase()) === -1) return;
+    const d = diffDays(date, c.start_date);
+    if (d !== null && d >= 0 && d <= span) hit = {comp:c, daysOut:d};
+  });
+  return hit;
+}
+
+/* =========================================================================
+   Pain — always surfaced, never suppressed by a good readiness score.
+   ========================================================================= */
+function activePain(ref){
+  // A day can hold a morning and an evening entry for the same area. They are
+  // collapsed to the worst of the day so that the streak counter advances once
+  // per day, not once per entry.
+  const perDay = {};
+  rows('Pain').forEach(function(r){
+    if (!parseISO(r.date) || r.date > ref) return;
+    const sev = num(r.severity);
+    if (sev === null) return;
+    const k = r.area + '|' + r.date;
+    if (!perDay[k] || sev > perDay[k].severity){
+      perDay[k] = {area:r.area, date:r.date, severity:sev,
+                   quality:r.quality, limits:r.limits_training};
+    }
+    // A full limitation anywhere in the day stands, even if the worse-severity
+    // entry did not carry it.
+    if (r.limits_training === 'full') perDay[k].limits = 'full';
+  });
+
+  const byArea = {};
+  Object.keys(perDay).forEach(function(k){
+    const e = perDay[k];
+    if (!byArea[e.area]) byArea[e.area] = [];
+    byArea[e.area].push(e);
+  });
+  const out = [];
+  Object.keys(byArea).forEach(function(area){
+    const hist = byArea[area].sort(function(a,b){ return a.date<b.date?-1:1; });
+    const latest = hist[hist.length-1];
+    // Only count as active if reported within the last 7 days.
+    if (diffDays(latest.date, ref) > 7) return;
+    if (latest.severity <= 0) return;
+
+    let streak = 0, cur = latest.date;
+    for (let i=hist.length-1; i>=0; i--){
+      if (hist[i].date === cur && hist[i].severity > 0){ streak++; cur = addDays(cur,-1); }
+      else if (hist[i].date < cur) break;
+    }
+    const prev = hist.length>1 ? hist[hist.length-2].severity : null;
+    let trend = 'flat';
+    if (prev !== null) trend = latest.severity > prev ? 'up' : (latest.severity < prev ? 'down' : 'flat');
+
+    const t = CONFIG.thresholds;
+    out.push({
+      area:area, severity:latest.severity, date:latest.date, quality:latest.quality,
+      limits:latest.limits, days:streak, trend:trend,
+      physio: latest.severity >= t.painPhysioSeverity &&
+              (streak >= t.painPhysioDays || trend === 'up')
+    });
+  });
+  return out.sort(function(a,b){ return b.severity - a.severity; });
+}
+
+/* =========================================================================
+   Readiness — rule-based, worst input wins. Every rule reports its own
+   value, threshold and formula so nothing is a black box.
+   ========================================================================= */
+function latestRow(tab, ref){
+  const rs = rows(tab).filter(function(r){ return parseISO(r.date) && r.date <= ref; })
+                      .sort(function(a,b){ return a.date<b.date?-1:1; });
+  return rs.length ? rs[rs.length-1] : null;
+}
+
+function hrvBaseline(ref){
+  const t = CONFIG.thresholds;
+  const vals = [];
+  rows('HealthDaily').forEach(function(r){
+    const v = num(r.hrv_sdnn_ms);
+    if (v !== null && r.date <= ref && diffDays(r.date, ref) <= 60) vals.push(v);
+  });
+  rows('Checkins').forEach(function(r){
+    const v = num(r.hrv_sdnn_ms);
+    if (v !== null && r.date <= ref && diffDays(r.date, ref) <= 60) vals.push(v);
+  });
+  if (vals.length < t.minDaysForHRV) return {ready:false, n:vals.length};
+  return {ready:true, n:vals.length, mean:mean(vals), sd:sd(vals)};
+}
+
+function rhrBaseline(ref){
+  const vals = [];
+  for (let i=1;i<=7;i++){
+    const d = addDays(ref,-i);
+    const h = rows('HealthDaily').find(function(r){ return r.date===d; });
+    const c = rows('Checkins').find(function(r){ return r.date===d; });
+    const v = (h && num(h.resting_hr_bpm)) !== null && h ? num(h.resting_hr_bpm)
+            : (c ? num(c.resting_hr_bpm) : null);
+    if (v !== null) vals.push(v);
+  }
+  return vals.length >= 3 ? {ready:true, mean:mean(vals), n:vals.length} : {ready:false, n:vals.length};
+}
+
+function evaluateReadiness(ref){
+  const t = CONFIG.thresholds;
+  const ci = rows('Checkins').find(function(r){ return r.date === ref; }) || null;
+  const hd = rows('HealthDaily').find(function(r){ return r.date === ref; }) || null;
+  const pain = activePain(ref);
+  const checkinDays = distinctCheckinDays();
+
+  const rules = [];
+  function rule(o){ rules.push(o); }
+
+  // --- pain
+  const worst = pain.length ? pain[0] : null;
+  rule({
+    name:'Pain (worst area)',
+    value: worst ? worst.area + ' ' + worst.severity + '/10' : (pain.length?'—':'none reported'),
+    formula:'HOLD if >= ' + t.painHold + ', MODIFY if >= ' + t.painModify,
+    level: !worst ? 'ok' : (worst.severity >= t.painHold ? 'hold'
+                          : (worst.severity >= t.painModify ? 'modify' : 'ok')),
+    missing: !ci && !pain.length
+  });
+  const limiting = pain.some(function(p){ return p.limits === 'full'; });
+  rule({
+    name:'Pain limiting movement',
+    value: limiting ? 'yes — full limitation' : (pain.length ? 'no' : 'none reported'),
+    formula:'HOLD if any area limits training fully',
+    level: limiting ? 'hold' : 'ok'
+  });
+
+  // --- sleep
+  const sleep = ci ? num(ci.sleep_hours) : null;
+  rule({
+    name:'Sleep', value: sleep===null ? 'no data' : fmt1(sleep)+' h',
+    formula:'HOLD if < ' + t.sleepHoldHours + ' h, MODIFY if < ' + t.sleepModifyHours + ' h',
+    level: sleep===null ? 'na' : (sleep < t.sleepHoldHours ? 'hold'
+          : (sleep < t.sleepModifyHours ? 'modify' : 'ok')),
+    missing: sleep===null
+  });
+
+  // --- soreness / energy / stress
+  const sore = ci ? num(ci.soreness) : null;
+  rule({ name:'Soreness', value: sore===null?'no data':sore+'/10',
+         formula:'MODIFY if >= ' + t.sorenessModify,
+         level: sore===null?'na':(sore>=t.sorenessModify?'modify':'ok'), missing:sore===null });
+
+  const energy = ci ? num(ci.energy) : null;
+  rule({ name:'Energy', value: energy===null?'no data':energy+'/5',
+         formula:'MODIFY if <= ' + t.energyModify,
+         level: energy===null?'na':(energy<=t.energyModify?'modify':'ok'), missing:energy===null });
+
+  const stress = ci ? num(ci.stress) : null;
+  rule({ name:'Stress', value: stress===null?'no data':stress+'/5',
+         formula:'MODIFY if >= ' + t.stressModify,
+         level: stress===null?'na':(stress>=t.stressModify?'modify':'ok'), missing:stress===null });
+
+  // --- illness
+  const ill = ci && String(ci.illness).toLowerCase() === 'true';
+  rule({ name:'Illness', value: ci ? (ill?'yes':'no') : 'no data',
+         formula:'HOLD if flagged', level: ill?'hold':'ok', missing:!ci });
+
+  // --- resting HR
+  const rhrToday = (hd && num(hd.resting_hr_bpm) !== null) ? num(hd.resting_hr_bpm)
+                 : (ci ? num(ci.resting_hr_bpm) : null);
+  const rb = rhrBaseline(ref);
+  let rhrLevel='na', rhrVal='no data';
+  if (rhrToday !== null && rb.ready){
+    const delta = rhrToday - rb.mean;
+    rhrVal = Math.round(rhrToday)+' bpm ('+(delta>=0?'+':'')+fmt1(delta)+' vs '+Math.round(rb.mean)+')';
+    rhrLevel = delta >= t.rhrModifyDelta ? 'modify' : 'ok';
+  } else if (rhrToday !== null){
+    rhrVal = Math.round(rhrToday)+' bpm (no baseline yet, '+rb.n+'/3 days)';
+  }
+  rule({ name:'Resting HR', value:rhrVal,
+         formula:'MODIFY if >= +' + t.rhrModifyDelta + ' bpm vs 7-day mean',
+         level:rhrLevel, missing: rhrToday===null });
+
+  // --- HRV. Apple Health reports SDNN. rMSSD norms do not apply and are
+  //     never used here; the baseline is this athlete's own distribution.
+  const hrvToday = (hd && num(hd.hrv_sdnn_ms) !== null) ? num(hd.hrv_sdnn_ms)
+                 : (ci ? num(ci.hrv_sdnn_ms) : null);
+  const hb = hrvBaseline(ref);
+  let hrvLevel='na', hrvVal='no data';
+  if (hrvToday !== null && hb.ready && hb.sd){
+    const floor = hb.mean - t.hrvSdMultiplier*hb.sd;
+    hrvVal = Math.round(hrvToday)+' ms SDNN (baseline '+Math.round(hb.mean)+'±'+Math.round(hb.sd)+')';
+    hrvLevel = hrvToday < floor ? 'modify' : 'ok';
+  } else if (hrvToday !== null){
+    hrvVal = Math.round(hrvToday)+' ms SDNN (baseline needs '+t.minDaysForHRV+' nights, have '+hb.n+')';
+  }
+  rule({ name:'HRV (SDNN)', value:hrvVal,
+         formula:'MODIFY if < baseline mean − ' + t.hrvSdMultiplier + ' SD',
+         level:hrvLevel, missing: hrvToday===null });
+
+  // --- resolve
+  const fired = rules.filter(function(r){ return r.level==='hold' || r.level==='modify'; });
+  let status, reason;
+  if (checkinDays < t.minDaysForStatus){
+    status = 'BASELINE';
+    reason = 'Building baseline — ' + checkinDays + '/' + t.minDaysForStatus + ' days of check-ins. '
+           + 'Readiness status is withheld until there is enough history for the thresholds to mean anything. '
+           + 'Pain flags and the ' + t.precompHours + '-hour rule still apply.';
+  } else if (rules.some(function(r){ return r.level==='hold'; })){
+    status='HOLD';
+  } else if (fired.length){
+    status='MODIFY';
+  } else if (!ci){
+    status='BASELINE';
+    reason='No check-in for today. Readiness cannot be assessed without it.';
+  } else {
+    status='GO';
+  }
+
+  return {status:status, reason:reason, rules:rules, fired:fired, pain:pain,
+          checkinDays:checkinDays, hasCheckin:!!ci};
+}
+
+/* =========================================================================
+   Focus — derived from whichever rule fired, with its mechanism stated.
+   ========================================================================= */
+function deriveFocus(rd, ref){
+  const pw = precompWindow(ref);
+  if (pw) return {
+    text:'Freshness over fitness. ' + pw.comp.name + ' is ' + (pw.daysOut===0?'today':'in '+pw.daysOut+' day'+(pw.daysOut===1?'':'s')) + '.',
+    why:'Inside ' + CONFIG.thresholds.precompHours + ' hours there is no fitness left to gain — only fatigue left to carry in. Hard work now shows up as heavy legs, not adaptation.'
+  };
+  if (isTravelDay(ref)) return {
+    text:'Travel day. Move, do not train.',
+    why:'Prolonged sitting stiffens tissue and disrupts sleep; light movement helps, while hard load on top of travel stress delays recovery.'
+  };
+  const f = rd.fired[0];
+  if (!f) {
+    if (rd.status === 'GO') return {
+      text:'Green light. Take the hardest quality session available.',
+      why:'Nothing is flagged, so this is the day to spend. Hard days should land when recovery markers allow, not on a fixed calendar.'
+    };
+    return {text:'Log a check-in to get a focus for today.',
+            why:'Guidance here is derived from your inputs. Without them it would be a guess.'};
+  }
+  const map = {
+    'Sleep':{text:'Keep the skills, drop the intensity.',
+      why:'Short sleep blunts reaction time and power output more than it blunts technique, so skill work still banks value while hard efforts cost more than they return.'},
+    'Soreness':{text:'Keep volume, cut change of direction.',
+      why:'Sore muscle is mechanically vulnerable under rapid deceleration and cutting; straight-line and low-velocity work loads it far more safely.'},
+    'Pain (worst area)':{text:'Train around it, not through it.',
+      why:'Loading a painful area while it is still irritable tends to prolong the irritation. Unaffected areas can be trained normally in the meantime.'},
+    'Pain limiting movement':{text:'Stop loading it and get it looked at.',
+      why:'A pain that changes how you move is already changing your mechanics elsewhere, which is how secondary problems start.'},
+    'Energy':{text:'Shorten the session, keep the quality.',
+      why:'Low energy shows up as a drop-off late in a session; finishing early preserves the quality of what you did do.'},
+    'Stress':{text:'Lower the cognitive load, keep it simple and physical.',
+      why:'Psychological stress and training stress draw on overlapping recovery resources, so complex or high-pressure sessions cost more on a stressed day.'},
+    'Illness':{text:'Do not train today.',
+      why:'Training while unwell extends illness duration and, with any systemic symptoms, carries real cardiac risk.'},
+    'Resting HR':{text:'Aerobic, easy, nasal-breathing pace only.',
+      why:'An elevated resting heart rate usually reflects incomplete recovery or early illness; easy aerobic work maintains fitness without adding to the deficit.'},
+    'HRV (SDNN)':{text:'Hold intensity down, keep the session short.',
+      why:'A suppressed SDNN against your own baseline suggests the autonomic system has not reset. Low-intensity work is still productive while it does.'}
+  };
+  return map[f.name] || {text:'Modify today.', why:'One of your readiness inputs is outside its threshold.'};
+}
+
+/* =========================================================================
+   Rendering helpers
+   ========================================================================= */
+function el(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
+function esc(s){ return String(s===null||s===undefined?'':s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+const STATUS_META = {
+  GO:      {cls:'s-go',   glyph:'\u25CF', word:'GO'},
+  MODIFY:  {cls:'s-mod',  glyph:'\u25D0', word:'MODIFY'},
+  HOLD:    {cls:'s-hold', glyph:'\u25A0', word:'HOLD'},
+  BASELINE:{cls:'s-base', glyph:'\u25CB', word:'BUILDING BASELINE'}
+};
+
+function painCard(pain){
+  if (!pain.length) return '';
+  return '<div class="card" style="border-color:var(--pain)">'
+    + '<h2 style="color:var(--pain)">Pain — always shown</h2>'
+    + pain.map(function(p){
+        const arrow = p.trend==='up'?'\u2191 worse':(p.trend==='down'?'\u2193 better':'\u2192 same');
+        return '<div class="status s-pain" style="margin-bottom:6px">'
+          + '<span class="glyph">\u26A0</span><div style="flex:1">'
+          + '<div style="font-weight:800">'+esc(p.area)+' '+p.severity+'/10</div>'
+          + '<div class="xsmall">day '+p.days+' \u00B7 '+arrow
+          + (p.quality?' \u00B7 '+esc(p.quality):'')
+          + (p.limits&&p.limits!=='none'?' \u00B7 limits training: '+esc(p.limits):'')
+          + ' \u00B7 logged '+prettyDate(p.date)+'</div>'
+          + (p.physio?'<div class="xsmall" style="margin-top:3px;font-weight:700">Persisting or worsening — see a physio. This app does not diagnose.</div>':'')
+          + '</div></div>';
+      }).join('')
+    + '</div>';
+}
+
+function rulesTable(rules){
+  return '<table class="rules"><thead><tr><th>Input</th><th>Value</th><th>Rule</th></tr></thead><tbody>'
+    + rules.map(function(r){
+        const mark = r.level==='hold' ? '\u25A0 ' : (r.level==='modify' ? '\u25D0 ' : (r.level==='na' ? '\u2014 ' : '\u25CF '));
+        const col = r.level==='hold'?'var(--hold)':(r.level==='modify'?'var(--mod)':(r.level==='na'?'var(--muted)':'var(--go)'));
+        return '<tr><td>'+esc(r.name)+'</td>'
+          + '<td class="'+(r.level==='hold'||r.level==='modify'?'fire':'')+'" style="color:'+col+'">'
+          + mark+esc(r.value)+'</td>'
+          + '<td class="muted"><code>'+esc(r.formula)+'</code></td></tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+/* =========================================================================
+   SVG charts — inline, no libraries. Units on the axis, touch tooltips.
+   ========================================================================= */
+function loadChart(days, daily, opts){
+  const W=720, H=opts.h||210, P={t:12,r:10,b:24,l:46};
+  const iw = W-P.l-P.r, ih = H-P.t-P.b;
+  const mods = CONFIG.modalities;
+
+  let max = 0;
+  days.forEach(function(d){
+    const v = daily[d] ? Math.max(daily[d].completed, daily[d].planned) : 0;
+    if (v>max) max=v;
+  });
+  if (max<=0) max = 100;
+  const ymax = Math.ceil(max/100)*100;
+  const x = function(i){ return P.l + (i+0.5)*(iw/days.length); };
+  const y = function(v){ return P.t + ih - (v/ymax)*ih; };
+  const bw = Math.max(2, (iw/days.length)*0.62);
+
+  let s = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Daily training load in arbitrary units">';
+
+  // y grid + labels (AU)
+  for (let g=0; g<=4; g++){
+    const v = ymax*g/4, yy = y(v);
+    s += '<line class="grid" x1="'+P.l+'" y1="'+yy+'" x2="'+(W-P.r)+'" y2="'+yy+'"/>';
+    s += '<text x="'+(P.l-6)+'" y="'+(yy+3)+'" text-anchor="end">'+Math.round(v)+'</text>';
+  }
+  s += '<text x="'+P.l+'" y="10" text-anchor="start">AU</text>';
+
+  // stacked completed bars
+  days.forEach(function(d,i){
+    const rec = daily[d];
+    if (!rec) return;
+    let acc = 0;
+    mods.forEach(function(m){
+      const v = rec.byModality[m.id] || 0;
+      if (v<=0) return;
+      const yTop = y(acc+v), yBot = y(acc);
+      s += '<rect x="'+(x(i)-bw/2)+'" y="'+yTop+'" width="'+bw+'" height="'+Math.max(1,yBot-yTop)
+         + '" fill="'+cssVar(m.colour)+'" rx="1"/>';
+      acc += v;
+    });
+    // planned outline where planned exceeds completed
+    if (rec.planned > rec.completed){
+      const yTop = y(rec.planned);
+      s += '<rect x="'+(x(i)-bw/2)+'" y="'+yTop+'" width="'+bw+'" height="'+Math.max(1,y(rec.completed)-yTop)
+         + '" fill="none" stroke="'+cssVar('--muted')+'" stroke-dasharray="3 2" rx="1"/>';
+    }
+  });
+
+  // rolling average lines
+  function rollLine(n, cls){
+    const pts = days.map(function(d,i){
+      const v = rollingSum(daily, d, n)/n;
+      return x(i)+','+y(v);
+    });
+    return '<polyline class="'+cls+'" points="'+pts.join(' ')+'"/>';
+  }
+  if (opts.lines !== false){
+    s += rollLine(CONFIG.thresholds.chronicWindowDays, 'ln28');
+    s += rollLine(CONFIG.thresholds.acuteWindowDays, 'ln7');
+  }
+
+  // x labels, sparse
+  const step = Math.ceil(days.length/7);
+  days.forEach(function(d,i){
+    if (i % step) return;
+    const dt = parseISO(d);
+    s += '<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="middle">'+dt.getDate()+' '+MONTHS[dt.getMonth()]+'</text>';
+  });
+
+  // transparent hit areas for tooltips
+  days.forEach(function(d,i){
+    const rec = daily[d];
+    const parts = mods.filter(function(m){ return (rec&&rec.byModality[m.id])>0; })
+      .map(function(m){ return m.label+' '+fmtAU(rec.byModality[m.id]); });
+    const tip = prettyDate(d)
+      + '\n' + (rec && rec.hasCompleted ? 'Completed '+fmtAU(rec.completed)+' AU' : 'No load logged')
+      + (rec && rec.planned ? '\nPlanned '+fmtAU(rec.planned)+' AU' : '')
+      + (parts.length ? '\n'+parts.join('\n') : '');
+    s += '<rect x="'+(x(i)-iw/days.length/2)+'" y="'+P.t+'" width="'+(iw/days.length)+'" height="'+ih
+       + '" fill="transparent" data-tip="'+esc(tip)+'"/>';
+  });
+
+  s += '</svg>';
+  return s;
+}
+
+function legend(){
+  return '<div class="legend">'
+    + CONFIG.modalities.map(function(m){
+        return '<span><i class="sw" style="background:'+cssVar(m.colour)+'"></i>'+m.label+'</span>';
+      }).join('')
+    + '<span><i class="solid"></i>7-day mean</span>'
+    + '<span><i class="dash"></i>28-day mean</span>'
+    + '<span><i class="sw" style="background:transparent;border:1px dashed var(--muted)"></i>planned, not completed</span>'
+    + '</div>';
+}
+
+function attachTips(host){
+  const tip = el('<div class="tip"></div>');
+  host.appendChild(tip);
+  host.querySelectorAll('[data-tip]').forEach(function(node){
+    function show(ev){
+      const r = host.getBoundingClientRect();
+      const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+      tip.innerHTML = esc(node.getAttribute('data-tip')).replace(/\n/g,'<br>');
+      tip.style.opacity = 1;
+      const tw = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(px - tw/2, r.width - tw)) + 'px';
+      tip.style.top = '0px';
+    }
+    node.addEventListener('pointerenter', show);
+    node.addEventListener('pointerdown', show);
+    node.addEventListener('pointermove', show);
+    node.addEventListener('pointerleave', function(){ tip.style.opacity = 0; });
+  });
+  host.addEventListener('pointerleave', function(){ tip.style.opacity = 0; });
+}
+
+/* =========================================================================
+   Views
+   ========================================================================= */
+function renderToday(){
+  const ref = today();
+  const daily = buildDaily();
+  const rd = evaluateReadiness(ref);
+  const sm = loadSummary(daily, ref);
+  const comp = nextComp(ref);
+  const pw = precompWindow(ref);
+  const travel = isTravelDay(ref);
+  const focus = deriveFocus(rd, ref);
+  const meta = STATUS_META[rd.status];
+  const todays = rows('Sessions').filter(function(r){ return r.date === ref; });
+
+  let h = '';
+
+  // 1. Pain first, unconditionally.
+  h += painCard(rd.pain);
+
+  // 2. Status
+  h += '<div class="card">'
+    + '<h2>Ready to train hard today?</h2>'
+    + '<div class="status '+meta.cls+'"><span class="glyph">'+meta.glyph+'</span>'
+    + '<div style="flex:1"><div class="word">'+meta.word+'</div>'
+    + '<div class="xsmall" style="opacity:.9">'
+    + (rd.fired.length
+        ? rd.fired.map(function(r){ return esc(r.name)+': '+esc(r.value); }).join(' \u00B7 ')
+        : (rd.reason ? esc(rd.reason.split('.')[0]) : 'All inputs within thresholds'))
+    + '</div></div></div>';
+  if (rd.reason) h += '<div class="small muted" style="margin-top:7px">'+esc(rd.reason)+'</div>';
+  h += '<details class="why"><summary>Inputs and formulas</summary>'
+    + rulesTable(rd.rules)
+    + '<div class="xsmall muted" style="margin-top:6px">'
+    + '\u25CF within threshold \u00B7 \u25D0 modify \u00B7 \u25A0 hold \u00B7 \u2014 no data. '
+    + 'Worst input decides the status.</div>'
+    + '</details></div>';
+
+  // 3. Today's session + hard rules
+  h += '<div class="card"><h2>Today</h2>';
+  if (!todays.length){
+    h += '<div class="nodata">No session planned or logged for today.</div>';
+  } else {
+    todays.forEach(function(s){
+      const plan = sessionLoad(s.planned_srpe, s.planned_minutes);
+      const done = sessionLoad(s.completed_srpe, s.completed_minutes);
+      const hard = (num(s.planned_srpe) >= CONFIG.thresholds.highLoadSrpe)
+                || (plan !== null && plan >= CONFIG.thresholds.highLoadAU);
+      h += '<div style="margin-bottom:8px">'
+        + '<div class="row"><strong>'+esc(s.label||s.modality||'Session')+'</strong>'
+        + '<span class="badge" style="border-color:var(--border);color:var(--muted)">'+esc(s.modality||'—')+'</span></div>'
+        + '<div class="small muted mono">'
+        + (s.planned_minutes ? 'planned '+esc(s.planned_minutes)+' min \u00B7 sRPE '+esc(s.planned_srpe||'—')
+            +' \u00B7 '+(plan===null?'load —':fmtAU(plan)+' AU') : 'no plan recorded')
+        + (done!==null ? ' \u2014 completed '+fmtAU(done)+' AU' : '')
+        + '</div>';
+      if (hard && (pw || travel)){
+        h += '<div class="status s-hold" style="margin-top:6px">'
+          + '<span class="glyph">\u26D4</span><div><div style="font-weight:800;font-size:15px">REMOVE</div>'
+          + '<div class="xsmall">'
+          + (pw ? pw.comp.name+' is '+(pw.daysOut===0?'today':'in '+pw.daysOut+' day'+(pw.daysOut===1?'':'s'))
+                  +' \u2014 inside the '+CONFIG.thresholds.precompHours+'-hour window'
+                : 'travel day')
+          + '. Applies regardless of readiness.</div></div></div>';
+      }
+      h += '</div>';
+    });
+  }
+  h += '</div>';
+
+  // 4. Next competition
+  h += '<div class="card"><h2>Next competition</h2>';
+  if (!comp){
+    h += '<div class="nodata">None scheduled. Add rows to the Competitions tab.</div>';
+  } else {
+    const d = diffDays(ref, comp.start_date);
+    h += '<div class="big mono">'+(d<=0?'Now':d+' day'+(d===1?'':'s'))+'</div>'
+      + '<div style="font-weight:700">'+esc(comp.name)+'</div>'
+      + '<div class="small muted">'+prettyDate(comp.start_date)
+      + (comp.end_date && comp.end_date!==comp.start_date ? ' \u2013 '+prettyDate(comp.end_date) : '')
+      + (comp.location?' \u00B7 '+esc(comp.location):'')
+      + '</div>'
+      + '<div class="row small" style="margin-top:5px">'
+      + '<span class="badge" style="border-color:var(--accent);color:var(--accent)">Priority '+esc(comp.priority||'?')+'</span>'
+      + (comp.date_status && comp.date_status!=='confirmed'
+          ? '<span class="badge" style="border-color:var(--mod);color:var(--mod)">'+esc(comp.date_status)+' date</span>' : '')
+      + (travel?'<span class="badge" style="border-color:var(--hold);color:var(--hold)">travel day</span>':'')
+      + '</div>';
+  }
+  h += '</div>';
+
+  // 5. Focus
+  h += '<div class="card"><h2>Focus today</h2>'
+    + '<div style="font-weight:700;margin-bottom:4px">'+esc(focus.text)+'</div>'
+    + '<div class="small muted">'+esc(focus.why)+'</div></div>';
+
+  // 6. Load snapshot
+  h += '<div class="card span2"><h2>Load — is it right for the next competition?</h2>';
+  if (sm.daysOfData === 0){
+    h += '<div class="nodata">No sessions logged yet, so there is no load to show.</div>';
+  } else {
+    h += '<div class="row" style="gap:18px;flex-wrap:wrap">'
+      + '<div><div class="big mono">'+fmtAU(sm.acute)+'</div><div class="xsmall muted">7-day load (AU)</div></div>'
+      + '<div><div class="big mono">'+fmtAU(sm.chronicWeekly)+'</div><div class="xsmall muted">28-day weekly mean (AU)</div></div>'
+      + (CONFIG.showACWR ? '<div><div class="big mono">'+(sm.acwr===null?'—':fmt1(sm.acwr))+'</div>'
+          + '<div class="xsmall muted">7:28 ratio</div></div>' : '')
+      + '</div>';
+    if (CONFIG.showACWR){
+      h += '<div class="xsmall muted" style="margin-top:6px">'
+        + (sm.acwr===null
+            ? 'Ratio withheld \u2014 '+esc(sm.acwrBlockedReason)
+            : 'Context only, not a risk score. <code>7-day sum \u00F7 (28-day sum \u00F7 4)</code>. '
+              + 'The injury literature on this ratio is contested, so no target band is drawn.')
+        + '</div>';
+    }
+    h += '<div class="chartwrap" id="todayChart"></div>' + legend();
+  }
+  h += '</div>';
+
+  h += '<button class="cta span3" id="goCheckin">'
+    + (rd.hasCheckin ? 'Edit today\u2019s check-in' : 'Check in \u00B7 under a minute') + '</button>';
+
+  const host = document.getElementById('view-today');
+  host.innerHTML = h;
+
+  if (sm.daysOfData > 0){
+    const cw = document.getElementById('todayChart');
+    cw.innerHTML = loadChart(rangeOfDays(ref, 28), daily, {h:190});
+    attachTips(cw);
+  }
+  const btn = document.getElementById('goCheckin');
+  if (btn) btn.onclick = function(){ setTab('checkin'); };
+}
+
+/* ---- Check-in ---------------------------------------------------------- */
+const CI = {date:null, sleep_hours:null, sleep_quality:null, energy:null,
+            soreness:null, stress:null, hrv_sdnn_ms:null, resting_hr_bpm:null,
+            illness:false, notes:'',
+            pain_area:'', pain_severity:null, pain_quality:'', pain_limits:'none',
+            pain_time:'morning',
+            y_minutes:null, y_srpe:null, y_modality:'pitch', y_label:''};
+
+function prefillCheckin(){
+  const ref = today();
+  CI.date = ref;
+  const existing = rows('Checkins').find(function(r){ return r.date===ref; });
+  if (existing){
+    CI.sleep_hours   = num(existing.sleep_hours);
+    CI.sleep_quality = num(existing.sleep_quality);
+    CI.energy        = num(existing.energy);
+    CI.soreness      = num(existing.soreness);
+    CI.stress        = num(existing.stress);
+    CI.hrv_sdnn_ms   = num(existing.hrv_sdnn_ms);
+    CI.resting_hr_bpm= num(existing.resting_hr_bpm);
+    CI.illness       = String(existing.illness).toLowerCase()==='true';
+    CI.notes         = existing.notes || '';
+  }
+  // Prefer the Health feed for HRV and RHR when it has today's values.
+  const hd = rows('HealthDaily').find(function(r){ return r.date===ref; });
+  if (hd){
+    if (CI.hrv_sdnn_ms===null)    CI.hrv_sdnn_ms    = num(hd.hrv_sdnn_ms);
+    if (CI.resting_hr_bpm===null) CI.resting_hr_bpm = num(hd.resting_hr_bpm);
+  }
+  // Default to the slot you are most likely logging: morning before midday.
+  CI.pain_time = new Date().getHours() < 12 ? 'morning' : 'evening';
+  const p = rows('Pain').filter(function(r){
+    return r.date===ref && (r.time_of_day||'morning')===CI.pain_time;
+  })[0];
+  if (p){
+    CI.pain_area=p.area||''; CI.pain_severity=num(p.severity);
+    CI.pain_quality=p.quality||''; CI.pain_limits=p.limits_training||'none';
+  }
+}
+
+function segRow(key, values, labels){
+  return '<div class="seg" data-seg="'+key+'">'
+    + values.map(function(v,i){
+        return '<button type="button" data-v="'+v+'" aria-pressed="'+(CI[key]===v)+'">'
+          + esc(labels?labels[i]:v) + '</button>';
+      }).join('')
+    + '</div>';
+}
+
+function renderCheckin(){
+  prefillCheckin();
+  const ref = CI.date;
+  const hd = rows('HealthDaily').find(function(r){ return r.date===ref; });
+  const yDate = addDays(ref,-1);
+  const ySessions = rows('Sessions').filter(function(r){ return r.date===yDate; });
+
+  let h = '<div class="card"><h2>Check-in \u00B7 '+prettyDate(ref)+'</h2>';
+
+  h += '<div class="field"><label>Sleep <span class="hint">hours</span></label>'
+    + '<div class="stepper"><button type="button" data-step="sleep_hours,-0.5">\u2212</button>'
+    + '<span class="val" id="v_sleep">'+(CI.sleep_hours===null?'—':fmt1(CI.sleep_hours))+'</span>'
+    + '<button type="button" data-step="sleep_hours,0.5">+</button></div></div>';
+
+  h += '<div class="field"><label>Sleep quality <span class="hint">1 poor \u2013 5 great</span></label>'
+    + segRow('sleep_quality',[1,2,3,4,5])+'</div>';
+  h += '<div class="field"><label>Energy <span class="hint">1 empty \u2013 5 buzzing</span></label>'
+    + segRow('energy',[1,2,3,4,5])+'</div>';
+  h += '<div class="field"><label>Soreness <span class="hint">0 none \u2013 10 severe</span></label>'
+    + segRow('soreness',[0,1,2,3,4,5,6,7,8,9,10])+'</div>';
+  h += '<div class="field"><label>Stress <span class="hint">1 calm \u2013 5 maxed</span></label>'
+    + segRow('stress',[1,2,3,4,5])+'</div>';
+
+  h += '<div class="field"><label>Illness</label>'
+    + '<div class="seg" data-seg="illness">'
+    + '<button type="button" data-v="false" aria-pressed="'+(!CI.illness)+'">No</button>'
+    + '<button type="button" data-v="true" aria-pressed="'+(CI.illness)+'">Yes</button>'
+    + '</div></div></div>';
+
+  // Pain
+  h += '<div class="card"><h2>Pain</h2>'
+    + '<div class="field"><label>When <span class="hint">morning on waking is the more telling one</span></label>'
+    + '<div class="seg" data-segstr="pain_time">'
+    + ['morning','evening'].map(function(t){
+        return '<button type="button" data-v="'+t+'" aria-pressed="'+(CI.pain_time===t)+'">'
+          + t.charAt(0).toUpperCase()+t.slice(1)+'</button>';
+      }).join('')
+    + '</div></div>'
+    + '<div class="field"><label>Area</label><select id="pain_area">'
+    + '<option value="">None</option>'
+    + CONFIG.painAreas.map(function(a){
+        return '<option value="'+esc(a)+'"'+(CI.pain_area===a?' selected':'')+'>'+esc(a)+'</option>';
+      }).join('')
+    + '</select></div>'
+    + '<div class="field"><label>Severity <span class="hint">0\u201310</span></label>'
+    + segRow('pain_severity',[0,1,2,3,4,5,6,7,8,9,10])+'</div>'
+    + '<div class="grid2">'
+    + '<div class="field"><label>Quality</label><select id="pain_quality">'
+    + ['','ache','sharp','tight','unstable'].map(function(q){
+        return '<option value="'+q+'"'+(CI.pain_quality===q?' selected':'')+'>'+(q||'—')+'</option>';
+      }).join('')+'</select></div>'
+    + '<div class="field"><label>Limits training</label><select id="pain_limits">'
+    + ['none','some','full'].map(function(q){
+        return '<option value="'+q+'"'+(CI.pain_limits===q?' selected':'')+'>'+q+'</option>';
+      }).join('')+'</select></div>'
+    + '</div></div>';
+
+  // Yesterday
+  h += '<div class="card"><h2>Yesterday \u00B7 '+prettyDate(yDate)+'</h2>';
+  if (ySessions.length){
+    h += '<div class="small muted" style="margin-bottom:8px">'+ySessions.length
+      + ' session'+(ySessions.length===1?'':'s')+' already recorded. Adding here creates another.</div>';
+  }
+  h += '<div class="grid2">'
+    + '<div class="field"><label>Minutes</label><input type="number" inputmode="numeric" id="y_minutes" value="'+(CI.y_minutes===null?'':CI.y_minutes)+'" placeholder="e.g. 90"></div>'
+    + '<div class="field"><label>sRPE <span class="hint">0\u201310</span></label><input type="number" inputmode="numeric" id="y_srpe" min="0" max="10" value="'+(CI.y_srpe===null?'':CI.y_srpe)+'" placeholder="e.g. 7"></div>'
+    + '</div>'
+    + '<div class="field"><label>Type</label><select id="y_modality">'
+    + CONFIG.modalities.map(function(m){
+        return '<option value="'+m.id+'"'+(CI.y_modality===m.id?' selected':'')+'>'+m.label+'</option>';
+      }).join('')+'</select></div>'
+    + '<div class="field"><label>Label <span class="hint">optional</span></label>'
+    + '<input type="text" id="y_label" value="'+esc(CI.y_label)+'" placeholder="e.g. Lower push"></div>'
+    + '<div class="xsmall muted">Load = sRPE \u00D7 minutes. Leave blank if you did not train.</div>'
+    + '</div>';
+
+  // Optional physiology
+  h += '<div class="card"><h2>Optional \u00B7 physiology</h2>';
+  if (hd && (hd.hrv_sdnn_ms || hd.resting_hr_bpm)){
+    h += '<div class="small" style="margin-bottom:8px;color:var(--go)">'
+      + '\u25CF Prefilled from Apple Health, received '+esc(String(hd.received_at||'').slice(11,16)||'—')
+      + '</div>';
+  } else {
+    h += '<div class="small nodata" style="margin-bottom:8px">No Apple Health data for today. Enter by hand or leave blank.</div>';
+  }
+  h += '<div class="grid2">'
+    + '<div class="field"><label>HRV <span class="hint">ms, SDNN</span></label>'
+    + '<input type="number" inputmode="decimal" id="hrv" value="'+(CI.hrv_sdnn_ms===null?'':CI.hrv_sdnn_ms)+'"></div>'
+    + '<div class="field"><label>Resting HR <span class="hint">bpm</span></label>'
+    + '<input type="number" inputmode="numeric" id="rhr" value="'+(CI.resting_hr_bpm===null?'':CI.resting_hr_bpm)+'"></div>'
+    + '</div>'
+    + '<div class="xsmall muted">Apple Health reports HRV as SDNN. It is not rMSSD, and rMSSD reference ranges do not apply to these numbers.</div>'
+    + '</div>';
+
+  h += '<div class="card"><div class="field"><label>Notes <span class="hint">optional</span></label>'
+    + '<textarea id="notes" rows="2">'+esc(CI.notes)+'</textarea></div></div>';
+
+  h += '<button class="cta" id="saveCheckin">Save check-in</button>'
+    + '<div class="small muted" id="saveMsg" style="margin-top:8px;text-align:center"></div>';
+
+  const host = document.getElementById('view-checkin');
+  host.innerHTML = h;
+
+  host.querySelectorAll('[data-seg]').forEach(function(seg){
+    seg.addEventListener('click', function(ev){
+      const b = ev.target.closest('button[data-v]');
+      if (!b) return;
+      const key = seg.getAttribute('data-seg');
+      const raw = b.getAttribute('data-v');
+      CI[key] = (key==='illness') ? (raw==='true') : Number(raw);
+      seg.querySelectorAll('button').forEach(function(x){
+        x.setAttribute('aria-pressed', String(x===b));
+      });
+    });
+  });
+  // String-valued segmented controls (pain time of day).
+  host.querySelectorAll('[data-segstr]').forEach(function(seg){
+    seg.addEventListener('click', function(ev){
+      const b = ev.target.closest('button[data-v]');
+      if (!b) return;
+      CI[seg.getAttribute('data-segstr')] = b.getAttribute('data-v');
+      seg.querySelectorAll('button').forEach(function(x){
+        x.setAttribute('aria-pressed', String(x===b));
+      });
+    });
+  });
+  host.querySelectorAll('[data-step]').forEach(function(b){
+    b.addEventListener('click', function(){
+      const parts = b.getAttribute('data-step').split(',');
+      const k = parts[0], delta = Number(parts[1]);
+      CI[k] = Math.max(0, Math.min(16, (CI[k]===null?7:CI[k]) + delta));
+      document.getElementById('v_sleep').textContent = fmt1(CI.sleep_hours);
+    });
+  });
+  document.getElementById('saveCheckin').onclick = saveCheckin;
+}
+
+async function saveCheckin(){
+  const msg = document.getElementById('saveMsg');
+  const btn = document.getElementById('saveCheckin');
+  const g = function(id){ const e=document.getElementById(id); return e?e.value:''; };
+
+  CI.hrv_sdnn_ms    = num(g('hrv'));
+  CI.resting_hr_bpm = num(g('rhr'));
+  CI.notes          = g('notes');
+  CI.pain_area      = g('pain_area');
+  CI.pain_quality   = g('pain_quality');
+  CI.pain_limits    = g('pain_limits');
+  CI.y_minutes      = num(g('y_minutes'));
+  CI.y_srpe         = num(g('y_srpe'));
+  CI.y_modality     = g('y_modality');
+  CI.y_label        = g('y_label');
+
+  if (!API.configured()){ msg.textContent = 'Not connected. Open the Data tab and add your endpoint.'; return; }
+  btn.disabled = true; msg.textContent = 'Saving\u2026';
+
+  try{
+    await API.post('checkin', {
+      date:CI.date, sleep_hours:CI.sleep_hours, sleep_quality:CI.sleep_quality,
+      energy:CI.energy, soreness:CI.soreness, stress:CI.stress,
+      hrv_sdnn_ms:CI.hrv_sdnn_ms, resting_hr_bpm:CI.resting_hr_bpm,
+      illness:CI.illness, notes:CI.notes, source:'manual'
+    });
+
+    if (CI.pain_area && CI.pain_severity !== null){
+      await API.post('pain', {
+        date:CI.date, time_of_day:CI.pain_time, area:CI.pain_area,
+        severity:CI.pain_severity, quality:CI.pain_quality,
+        limits_training:CI.pain_limits, notes:''
+      });
+    }
+
+    if (CI.y_minutes !== null && CI.y_srpe !== null){
+      await API.post('session', {
+        session_id:'S-'+Date.now(), date:addDays(CI.date,-1), modality:CI.y_modality,
+        label:CI.y_label, planned_minutes:'', planned_srpe:'',
+        completed_minutes:CI.y_minutes, completed_srpe:CI.y_srpe,
+        status:'completed', notes:''
+      });
+    }
+
+    await refresh();
+    msg.textContent = 'Saved.';
+    setTab('today');
+  } catch(err){
+    msg.textContent = 'Could not save: ' + err.message + '. Your entries are still on screen.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---- Load -------------------------------------------------------------- */
+function renderLoad(){
+  const ref = today();
+  const daily = buildDaily();
+  const sm = loadSummary(daily, ref);
+  let h = '';
+
+  if (sm.daysOfData === 0){
+    h += '<div class="card"><h2>Load</h2><div class="nodata">'
+      + 'No sessions logged yet. Load appears here as soon as you record minutes and an sRPE.'
+      + '</div></div>';
+    document.getElementById('view-load').innerHTML = h;
+    return;
+  }
+
+  h += '<div class="card"><h2>Daily load \u00B7 last 28 days</h2>'
+    + '<div class="chartwrap" id="c28"></div>' + legend()
+    + '<div class="xsmall muted" style="margin-top:6px">Session load = sRPE (CR-10) \u00D7 minutes, in arbitrary units (AU). '
+    + 'Foster et al. 2001.</div></div>';
+
+  h += '<div class="card"><h2>Weekly totals \u00B7 planned vs completed</h2>'
+    + '<div id="weeks"></div></div>';
+
+  h += '<div class="card"><h2>Summary</h2>'
+    + '<table class="rules"><tbody>'
+    + '<tr><td>7-day load</td><td class="mono">'+fmtAU(sm.acute)+' AU</td><td class="muted"><code>sum of last 7 days</code></td></tr>'
+    + '<tr><td>28-day load</td><td class="mono">'+fmtAU(sm.chronic)+' AU</td><td class="muted"><code>sum of last 28 days</code></td></tr>'
+    + '<tr><td>28-day weekly mean</td><td class="mono">'+fmtAU(sm.chronicWeekly)+' AU</td><td class="muted"><code>28-day sum \u00F7 4</code></td></tr>'
+    + '<tr><td>7:28 ratio</td><td class="mono">'+(sm.acwr===null?'—':fmt1(sm.acwr))+'</td><td class="muted"><code>'
+    + (sm.acwr===null ? esc(sm.acwrBlockedReason) : '7-day \u00F7 28-day weekly mean')+'</code></td></tr>'
+    + '<tr><td>Monotony</td><td class="mono">'+(sm.monotony===null?'—':fmt1(sm.monotony))+'</td><td class="muted"><code>'
+    + (sm.monotony===null?'load too uniform to compute':'mean daily \u00F7 SD daily, 7 days')+'</code></td></tr>'
+    + '<tr><td>Strain</td><td class="mono">'+(sm.strain===null?'—':fmtAU(sm.strain))+'</td><td class="muted"><code>7-day load \u00D7 monotony</code></td></tr>'
+    + '<tr><td>Days with load</td><td class="mono">'+sm.daysOfData+'</td><td class="muted"><code>distinct dates with sRPE and minutes</code></td></tr>'
+    + '</tbody></table>'
+    + '<div class="xsmall muted" style="margin-top:6px">Monotony and strain are heuristics, not validated thresholds.</div>'
+    + '</div>';
+
+  const host = document.getElementById('view-load');
+  host.innerHTML = h;
+
+  const c28 = document.getElementById('c28');
+  c28.innerHTML = loadChart(rangeOfDays(ref,28), daily, {h:220});
+  attachTips(c28);
+
+  // weekly table
+  const weeks = {};
+  rangeOfDays(ref, 56).forEach(function(d){
+    const k = isoWeekKey(d);
+    if (!weeks[k]) weeks[k] = {planned:0, completed:0, start:d};
+    if (daily[d]){ weeks[k].planned += daily[d].planned; weeks[k].completed += daily[d].completed; }
+  });
+  const keys = Object.keys(weeks).sort();
+  let wh = '<table class="rules"><thead><tr><th>Week</th><th>Planned</th><th>Completed</th><th>Change</th></tr></thead><tbody>';
+  keys.forEach(function(k,i){
+    const w = weeks[k];
+    const prev = i>0 ? weeks[keys[i-1]].completed : null;
+    const chg = (prev && prev>0) ? ((w.completed-prev)/prev*100) : null;
+    wh += '<tr><td>'+esc(k)+'<div class="xsmall muted">from '+prettyDate(w.start)+'</div></td>'
+      + '<td class="mono">'+(w.planned?fmtAU(w.planned):'—')+'</td>'
+      + '<td class="mono">'+(w.completed?fmtAU(w.completed):'—')+'</td>'
+      + '<td class="mono">'+(chg===null?'—':(chg>=0?'+':'')+Math.round(chg)+'%')+'</td></tr>';
+  });
+  wh += '</tbody></table><div class="xsmall muted" style="margin-top:6px">ISO weeks, AU. '
+      + 'A dash means nothing was recorded, not zero load.</div>';
+  document.getElementById('weeks').innerHTML = wh;
+}
+
+/* ---- Data / setup ------------------------------------------------------ */
+function auditDates(){
+  const issues = [];
+  ['Sessions','Checkins','Pain','HealthDaily','Tests'].forEach(function(tab){
+    const rs = rows(tab);
+    const seen = {};
+    rs.forEach(function(r){
+      if (!parseISO(r.date)){
+        if (r.date) issues.push(tab+': unparseable date "'+r.date+'"');
+        return;
+      }
+      if (r.date > today()) issues.push(tab+': future date '+r.date);
+      const k = tab==='Pain' ? r.date+'|'+r.area : r.date;
+      if (tab!=='Sessions'){
+        if (seen[k]) issues.push(tab+': duplicate entry for '+k);
+        seen[k]=1;
+      }
+    });
+  });
+  // gaps in check-ins over the last 14 days
+  const missing = rangeOfDays(today(),14).filter(function(d){
+    return !rows('Checkins').some(function(r){ return r.date===d; });
+  });
+  if (missing.length) issues.push('Checkins: no entry on '+missing.length+' of the last 14 days ('+missing.slice(0,5).join(', ')+(missing.length>5?'…':'')+')');
+  return issues;
+}
+
+function renderData(){
+  const fetched = Store.get(KEY.fetched);
+  const srcs = [
+    {name:'Sheet fetch', when: fetched ? new Date(fetched).toLocaleString('en-GB') : null},
+    {name:'Latest check-in', when: (function(){ const r=latestRow('Checkins',today()); return r?prettyDate(r.date):null; })()},
+    {name:'Latest Apple Health', when: (function(){ const r=latestRow('HealthDaily',today()); return r?prettyDate(r.date)+(r.received_at?' ('+String(r.received_at).slice(11,16)+')':''):null; })()},
+    {name:'Latest session', when: (function(){ const r=latestRow('Sessions',today()); return r?prettyDate(r.date):null; })()},
+    {name:'Latest pain entry', when: (function(){ const r=latestRow('Pain',today()); return r?prettyDate(r.date):null; })()}
+  ];
+
+  let h = '<div class="card"><h2>Sources</h2><table class="rules"><tbody>'
+    + srcs.map(function(s){
+        return '<tr><td>'+esc(s.name)+'</td><td'+(s.when?'':' class="nodata"')+'>'
+          + esc(s.when || 'no data') + '</td></tr>';
+      }).join('')
+    + '</tbody></table>'
+    + '<div class="xsmall muted" style="margin-top:6px">Rows held: '
+    + Object.keys(EMPTY).map(function(k){ return k+' '+rows(k).length; }).join(' \u00B7 ')
+    + '</div></div>';
+
+  const issues = auditDates();
+  h += '<div class="card"><h2>Data integrity</h2>'
+    + (issues.length
+        ? '<ul class="small" style="margin:0;padding-left:18px">'
+          + issues.map(function(i){ return '<li>'+esc(i)+'</li>'; }).join('') + '</ul>'
+        : '<div class="small" style="color:var(--go)">\u25CF No duplicates, future dates or unparseable dates found.</div>')
+    + '</div>';
+
+  h += '<div class="card"><h2>Connection</h2>'
+    + '<div class="field"><label>Apps Script /exec URL</label>'
+    + '<input type="text" id="cfgUrl" value="'+esc(Store.get(KEY.url)||'')+'" placeholder="https://script.google.com/macros/s/.../exec"></div>'
+    + '<div class="field"><label>Shared secret</label>'
+    + '<input type="text" id="cfgSecret" value="'+esc(Store.get(KEY.secret)||'')+'" placeholder="from Script Properties"></div>'
+    + '<button class="cta" id="saveCfg">Save and sync</button>'
+    + '<div class="xsmall muted" style="margin-top:8px">Stored only in this browser\u2019s localStorage. '
+    + 'Never committed to the repository. Anyone holding both values has full read and write access to the Sheet, '
+    + 'so treat them like a password; rotating them means creating a new deployment.</div>'
+    + '<div class="small" id="cfgMsg" style="margin-top:8px"></div></div>';
+
+  const host = document.getElementById('view-data');
+  host.innerHTML = h;
+  document.getElementById('saveCfg').onclick = async function(){
+    const u = document.getElementById('cfgUrl').value.trim();
+    const s = document.getElementById('cfgSecret').value.trim();
+    if (u) Store.set(KEY.url, u); else Store.del(KEY.url);
+    if (s) Store.set(KEY.secret, s); else Store.del(KEY.secret);
+    const m = document.getElementById('cfgMsg');
+    m.textContent = 'Syncing\u2026';
+    try { await refresh(); m.textContent = 'Connected.'; }
+    catch(e){ m.textContent = 'Failed: ' + e.message; }
+  };
+}
+
+/* =========================================================================
+   PHASE 2 — recovery, pain and gates, weekly review
+   ========================================================================= */
+
+// A value per day for one metric, with gaps preserved as null. Apple Health
+// wins over a hand-entered value when both exist, and the row records which
+// source was used so the chart can say so.
+function metricSeries(metric, days){
+  const ciByDate = {}, hdByDate = {};
+  rows('Checkins').forEach(function(r){ ciByDate[r.date] = r; });
+  rows('HealthDaily').forEach(function(r){ hdByDate[r.date] = r; });
+
+  return days.map(function(d){
+    let v = null, src = null;
+    if (metric.source === 'both' && hdByDate[d]){
+      v = num(hdByDate[d][metric.key]);
+      if (v !== null) src = 'apple_health';
+    }
+    if (v === null && ciByDate[d]){
+      v = num(ciByDate[d][metric.key]);
+      if (v !== null) src = 'manual';
+    }
+    return {date:d, value:v, src:src};
+  });
+}
+
+// Personal normal range. Deliberately withheld until there are enough values:
+// a "normal range" from four nights is noise dressed up as a reference.
+function baselineOf(values){
+  const vals = values.filter(function(v){ return v !== null; });
+  const need = CONFIG.thresholds.minValuesForRange;
+  if (vals.length < need) return {ready:false, n:vals.length, need:need};
+  const m = mean(vals), s = sd(vals);
+  return {ready:true, n:vals.length, mean:m, sd:s, lo:m-s, hi:m+s};
+}
+
+function rollingMeanSeries(series, n){
+  return series.map(function(_,i){
+    const win = series.slice(Math.max(0,i-n+1), i+1)
+                      .map(function(p){ return p.value; })
+                      .filter(function(v){ return v !== null; });
+    return win.length ? mean(win) : null;
+  });
+}
+
+function metricChart(series, metric, baseline){
+  const W=720, H=132, P={t:10,r:10,b:20,l:44};
+  const iw=W-P.l-P.r, ih=H-P.t-P.b;
+  const vals = series.map(function(p){ return p.value; }).filter(function(v){ return v!==null; });
+  if (!vals.length) return '<div class="nodata small">No data recorded for this metric.</div>';
+
+  let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  if (baseline.ready){ lo = Math.min(lo, baseline.lo); hi = Math.max(hi, baseline.hi); }
+  const pad = (hi-lo) * 0.15 || 1;
+  lo -= pad; hi += pad;
+  if (metric.units === 'h' || metric.units === '/5' || metric.units === '/10') lo = Math.max(0, lo);
+
+  const x = function(i){ return P.l + (series.length<2 ? iw/2 : i*(iw/(series.length-1))); };
+  const y = function(v){ return P.t + ih - ((v-lo)/(hi-lo))*ih; };
+
+  let s = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'
+        + esc(metric.label)+' over time in '+esc(metric.units)+'">';
+
+  // normal range band
+  if (baseline.ready){
+    s += '<rect x="'+P.l+'" y="'+y(baseline.hi)+'" width="'+iw+'" height="'
+       + Math.max(1, y(baseline.lo)-y(baseline.hi))
+       + '" fill="'+cssVar('--accent')+'" opacity="0.13"/>';
+    s += '<line x1="'+P.l+'" y1="'+y(baseline.mean)+'" x2="'+(W-P.r)+'" y2="'+y(baseline.mean)
+       + '" stroke="'+cssVar('--accent')+'" stroke-width="1" stroke-dasharray="2 3"/>';
+  }
+
+  // axis labels with units
+  [hi, lo].forEach(function(v){
+    s += '<text x="'+(P.l-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+fmt1(v)+'</text>';
+  });
+  s += '<text x="'+P.l+'" y="9" text-anchor="start">'+esc(metric.units)+'</text>';
+
+  // daily line, broken across gaps so missing days are visibly absent
+  let seg = [];
+  series.forEach(function(p,i){
+    if (p.value === null){
+      if (seg.length>1) s += '<polyline class="ln7" points="'+seg.join(' ')+'"/>';
+      seg = [];
+    } else seg.push(x(i)+','+y(p.value));
+  });
+  if (seg.length>1) s += '<polyline class="ln7" points="'+seg.join(' ')+'"/>';
+
+  // points, hollow when hand-entered
+  series.forEach(function(p,i){
+    if (p.value === null) return;
+    s += '<circle cx="'+x(i)+'" cy="'+y(p.value)+'" r="2.4" fill="'
+       + (p.src==='apple_health' ? cssVar('--text') : cssVar('--bg'))
+       + '" stroke="'+cssVar('--text')+'" stroke-width="1.2"/>';
+  });
+
+  // 7-day rolling mean
+  const roll = rollingMeanSeries(series, 7);
+  let rseg = [];
+  roll.forEach(function(v,i){
+    if (v === null){ if (rseg.length>1) s += '<polyline class="ln28" points="'+rseg.join(' ')+'"/>'; rseg=[]; }
+    else rseg.push(x(i)+','+y(v));
+  });
+  if (rseg.length>1) s += '<polyline class="ln28" points="'+rseg.join(' ')+'"/>';
+
+  // date labels
+  const step = Math.ceil(series.length/6);
+  series.forEach(function(p,i){
+    if (i % step) return;
+    const dt = parseISO(p.date);
+    s += '<text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="middle">'+dt.getDate()+' '+MONTHS[dt.getMonth()]+'</text>';
+  });
+
+  // hit areas
+  series.forEach(function(p,i){
+    const tip = prettyDate(p.date) + '\n'
+      + (p.value===null ? 'no data'
+         : fmt1(p.value)+' '+metric.units.replace('/',' of ')
+           + '\n' + (p.src==='apple_health'?'Apple Health':'entered by you'))
+      + (roll[i]!==null ? '\n7-day mean '+fmt1(roll[i])+' '+metric.units : '');
+    s += '<rect x="'+(x(i)-iw/series.length/2)+'" y="'+P.t+'" width="'+(iw/series.length)
+       + '" height="'+ih+'" fill="transparent" data-tip="'+esc(tip)+'"/>';
+  });
+
+  return s + '</svg>';
+}
+
+// Pain severity per area drawn over daily load, so a rising area can be read
+// against what was being asked of the body at the time.
+function painLoadChart(days, daily){
+  const W=720, H=250, P={t:14,r:40,b:24,l:46};
+  const iw=W-P.l-P.r, ih=H-P.t-P.b;
+
+  let maxLoad = 0;
+  days.forEach(function(d){ if (daily[d] && daily[d].completed > maxLoad) maxLoad = daily[d].completed; });
+  const ymax = Math.max(100, Math.ceil(maxLoad/100)*100);
+
+  const areas = {};
+  rows('Pain').forEach(function(r){
+    if (days.indexOf(r.date) === -1) return;
+    const sev = num(r.severity);
+    if (sev === null) return;
+    if (!areas[r.area]) areas[r.area] = {};
+    // Worst of the day when both a morning and an evening entry exist.
+    if (areas[r.area][r.date] === undefined || sev > areas[r.area][r.date]){
+      areas[r.area][r.date] = sev;
+    }
+  });
+  const areaNames = Object.keys(areas);
+
+  const x = function(i){ return P.l + (i+0.5)*(iw/days.length); };
+  const yL = function(v){ return P.t + ih - (v/ymax)*ih; };
+  const yR = function(v){ return P.t + ih - (v/10)*ih; };
+  const bw = Math.max(2, (iw/days.length)*0.6);
+
+  let s = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" '
+        + 'aria-label="Pain severity by area overlaid on daily training load">';
+
+  for (let g=0; g<=4; g++){
+    const yy = yL(ymax*g/4);
+    s += '<line class="grid" x1="'+P.l+'" y1="'+yy+'" x2="'+(W-P.r)+'" y2="'+yy+'"/>'
+       + '<text x="'+(P.l-6)+'" y="'+(yy+3)+'" text-anchor="end">'+Math.round(ymax*g/4)+'</text>';
+  }
+  s += '<text x="'+P.l+'" y="10" text-anchor="start">AU</text>';
+  [0,5,10].forEach(function(v){
+    s += '<text x="'+(W-P.r+6)+'" y="'+(yR(v)+3)+'" text-anchor="start">'+v+'</text>';
+  });
+  s += '<text x="'+(W-P.r+6)+'" y="10" text-anchor="start">pain</text>';
+
+  // load bars, muted so the pain lines read on top
+  days.forEach(function(d,i){
+    if (!daily[d] || !daily[d].completed) return;
+    const yt = yL(daily[d].completed);
+    s += '<rect x="'+(x(i)-bw/2)+'" y="'+yt+'" width="'+bw+'" height="'+Math.max(1,(P.t+ih)-yt)
+       + '" fill="'+cssVar('--muted')+'" opacity="0.32" rx="1"/>';
+  });
+
+  // one line per area
+  areaNames.forEach(function(area, ai){
+    const colour = CONFIG.painPalette[ai % CONFIG.painPalette.length];
+    let seg = [];
+    days.forEach(function(d,i){
+      const v = areas[area][d];
+      if (v === undefined){
+        if (seg.length>1) s += '<polyline points="'+seg.join(' ')+'" fill="none" stroke="'+colour+'" stroke-width="2"/>';
+        seg = [];
+      } else {
+        seg.push(x(i)+','+yR(v));
+        s += '<circle cx="'+x(i)+'" cy="'+yR(v)+'" r="2.6" fill="'+colour+'"/>';
+      }
+    });
+    if (seg.length>1) s += '<polyline points="'+seg.join(' ')+'" fill="none" stroke="'+colour+'" stroke-width="2"/>';
+  });
+
+  const step = Math.ceil(days.length/7);
+  days.forEach(function(d,i){
+    if (i % step) return;
+    const dt = parseISO(d);
+    s += '<text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="middle">'+dt.getDate()+' '+MONTHS[dt.getMonth()]+'</text>';
+  });
+
+  days.forEach(function(d,i){
+    const parts = areaNames.filter(function(a){ return areas[a][d] !== undefined; })
+                           .map(function(a){ return a+' '+areas[a][d]+'/10'; });
+    const tip = prettyDate(d)
+      + '\n' + (daily[d] && daily[d].completed ? 'Load '+fmtAU(daily[d].completed)+' AU' : 'No load logged')
+      + (parts.length ? '\n'+parts.join('\n') : '\nNo pain recorded');
+    s += '<rect x="'+(x(i)-iw/days.length/2)+'" y="'+P.t+'" width="'+(iw/days.length)+'" height="'+ih
+       + '" fill="transparent" data-tip="'+esc(tip)+'"/>';
+  });
+
+  s += '</svg>';
+  return {svg:s, areas:areaNames};
+}
+
+function gateStatus(g){
+  const tests = rows('Tests')
+    .filter(function(t){ return t.test_id === g.test_id && num(t.value) !== null; })
+    .sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+  if (!tests.length) return {state:'notested', label:'Not tested yet'};
+
+  const latest = tests[tests.length-1];
+  const v = num(latest.value), crit = num(g.criterion_value);
+  if (crit === null) return {state:'nocriterion', latest:latest, value:v,
+                             label:'No criterion set'};
+
+  const pass = g.operator === '<=' ? v <= crit : v >= crit;
+  return {
+    state: pass ? 'pass' : 'notyet',
+    label: pass ? 'Pass' : 'Not yet',
+    latest: latest, value: v, criterion: crit,
+    gap: g.operator === '<=' ? v - crit : crit - v,
+    best: g.operator === '<='
+      ? Math.min.apply(null, tests.map(function(t){ return num(t.value); }))
+      : Math.max.apply(null, tests.map(function(t){ return num(t.value); }))
+  };
+}
+
+/* ---- Weekly review ----------------------------------------------------- */
+function weeklyReview(ref){
+  const t = CONFIG.thresholds;
+  const daily = buildDaily();
+  const thisDays = rangeOfDays(ref, 7);
+  const prevDays = rangeOfDays(addDays(ref,-7), 7);
+
+  const loadThis = sum(thisDays.map(function(d){ return daily[d]?daily[d].completed:0; }));
+  const loadPrev = sum(prevDays.map(function(d){ return daily[d]?daily[d].completed:0; }));
+  const loadPct = loadPrev > 0 ? (loadThis-loadPrev)/loadPrev*100 : null;
+
+  const sess = rows('Sessions').filter(function(r){
+    return thisDays.indexOf(r.date) !== -1 && sessionLoad(r.completed_srpe, r.completed_minutes) !== null;
+  });
+  const byMod = {};
+  sess.forEach(function(r){
+    const m = (r.modality||'other').toLowerCase();
+    byMod[m] = (byMod[m]||0) + 1;
+  });
+  const plannedCount = rows('Sessions').filter(function(r){
+    return thisDays.indexOf(r.date) !== -1 && num(r.planned_minutes) !== null;
+  }).length;
+
+  // recovery deltas
+  const recovery = CONFIG.recoveryMetrics.map(function(m){
+    const a = metricSeries(m, thisDays).map(function(p){ return p.value; }).filter(function(v){ return v!==null; });
+    const b = metricSeries(m, prevDays).map(function(p){ return p.value; }).filter(function(v){ return v!==null; });
+    return {metric:m, now: a.length?mean(a):null, prev: b.length?mean(b):null,
+            n:a.length, nPrev:b.length};
+  });
+
+  const pain = activePain(ref);
+  const sm = loadSummary(daily, ref);
+
+  // --- suggestions, ranked, capped at three -----------------------------
+  const sug = [];
+  pain.filter(function(p){ return p.physio; }).forEach(function(p){
+    sug.push({rank:1, title:'Get the '+p.area.toLowerCase()+' assessed',
+      detail:p.area+' has been present '+p.days+' day'+(p.days===1?'':'s')+' at '+p.severity+'/10 and is '
+        + (p.trend==='up'?'worsening':'not settling')+'.',
+      why:'Pain that persists or climbs while you keep training usually means the tissue is being loaded faster than it repairs. A physio can tell you which it is; this app cannot and does not diagnose.'});
+  });
+
+  const sleepRow = recovery.find(function(r){ return r.metric.key==='sleep_hours'; });
+  if (sleepRow && sleepRow.now !== null && sleepRow.now < t.sleepLowAvgHours){
+    sug.push({rank:2, title:'Protect sleep before adding any load',
+      detail:'7-day mean sleep is '+fmt1(sleepRow.now)+' h, below the '+t.sleepLowAvgHours+' h threshold.',
+      why:'Short sleep reduces reaction time and power output and slows tissue repair, so the same session costs more and returns less. It is the cheapest thing on this list to fix.'});
+  }
+
+  if (loadPct !== null && loadPct > t.loadSpikePct){
+    sug.push({rank:3, title:'Hold load flat next week',
+      detail:'Load rose '+Math.round(loadPct)+'% ('+fmtAU(loadPrev)+' to '+fmtAU(loadThis)+' AU), above the '+t.loadSpikePct+'% threshold.',
+      why:'Tissue tolerance adapts more slowly than fitness does, so a sharp jump is carried as fatigue rather than converted into adaptation. Repeating this week before raising it again lets the adaptation catch up.'});
+  }
+
+  if (sm.monotony !== null && sm.monotony > t.monotonyHigh){
+    sug.push({rank:4, title:'Vary the week more',
+      detail:'Monotony is '+fmt1(sm.monotony)+', above '+fmt1(t.monotonyHigh)+' — every day is loading you similarly.',
+      why:'Without genuinely easy days the body never gets the contrast it adapts to, and hard days stop being hard enough to drive change.'});
+  }
+
+  if (plannedCount > 0 && sess.length < plannedCount){
+    sug.push({rank:5, title:'Re-plan, do not just repeat',
+      detail:sess.length+' of '+plannedCount+' planned sessions were completed.',
+      why:'A plan that is routinely not finished stops being useful as a reference for what you actually did. Fewer, achievable sessions give better data than an aspirational schedule.'});
+  }
+
+  const nc = nextComp(ref);
+  const daysToComp = nc ? diffDays(ref, nc.start_date) : null;
+  if (loadPct !== null && loadPct < -t.loadDropPct && (daysToComp === null || daysToComp > 21)){
+    sug.push({rank:6, title:'Check whether the drop was intended',
+      detail:'Load fell '+Math.round(Math.abs(loadPct))+'% and no competition is close.',
+      why:'Unplanned drops this size cost aerobic fitness within a couple of weeks. If it was illness or life, that is fine — if it was drift, it is worth correcting.'});
+  }
+
+  return {
+    thisDays:thisDays, prevDays:prevDays,
+    loadThis:loadThis, loadPrev:loadPrev, loadPct:loadPct,
+    sessions:sess.length, byMod:byMod, plannedCount:plannedCount,
+    recovery:recovery, pain:pain, summary:sm,
+    suggestions: sug.sort(function(a,b){ return a.rank-b.rank; }).slice(0,3),
+    enoughData: distinctCheckinDays() >= 7 || distinctLoggedDays() >= 3
+  };
+}
+
+/* ---- Views ------------------------------------------------------------- */
+function renderBody(){
+  const ref = today();
+  const days = rangeOfDays(ref, 28);
+  const daily = buildDaily();
+  const pain = activePain(ref);
+  let h = '';
+
+  h += painCard(pain);
+
+  // Recovery
+  h += '<div class="card span3"><h2>Recovery \u00B7 last 28 days</h2>';
+  const anyRecovery = CONFIG.recoveryMetrics.some(function(m){
+    return metricSeries(m, days).some(function(p){ return p.value !== null; });
+  });
+  if (!anyRecovery){
+    h += '<div class="nodata">No recovery data yet. It appears here once you have logged check-ins.</div>';
+  } else {
+    h += '<div id="recoveryCharts"></div>'
+      + '<div class="legend" style="margin-top:10px">'
+      + '<span><i class="solid"></i>daily</span>'
+      + '<span><i class="dash"></i>7-day mean</span>'
+      + '<span><i class="sw" style="background:var(--accent);opacity:.3"></i>your normal range (mean \u00B1 1 SD)</span>'
+      + '<span><i class="sw" style="background:var(--text);border-radius:50%"></i>Apple Health</span>'
+      + '<span><i class="sw" style="background:var(--bg);border:1.2px solid var(--text);border-radius:50%"></i>entered by you</span>'
+      + '</div>';
+  }
+  h += '</div>';
+
+  // Pain over load
+  h += '<div class="card span3"><h2>Pain by area, over load</h2><div id="painChart"></div></div>';
+
+  // Gates
+  h += '<div class="card span3"><h2>Gates</h2>';
+  const gates = rows('Gates').filter(function(g){ return g.gate_id; });
+  if (!gates.length){
+    h += '<div class="nodata">No gates defined. Add rows to the Gates tab with a criterion, '
+      + 'a target date and where the standard came from. No benchmarks are supplied here: '
+      + 'there are no published GB U24 physical standards, and inventing numbers would be worse than leaving this empty.</div>';
+  } else {
+    h += '<table class="rules"><thead><tr><th>Gate</th><th>Latest</th><th>Criterion</th><th>Status</th></tr></thead><tbody>';
+    gates.forEach(function(g){
+      const st = gateStatus(g);
+      const colour = st.state==='pass' ? 'var(--go)'
+                   : (st.state==='notyet' ? 'var(--mod)' : 'var(--muted)');
+      const glyph = st.state==='pass' ? '\u25CF ' : (st.state==='notyet' ? '\u25D0 ' : '\u2014 ');
+      h += '<tr><td><strong>'+esc(g.name||g.gate_id)+'</strong>'
+        + '<div class="xsmall muted">'+esc(g.category||'')
+        + (g.target_date?' \u00B7 by '+prettyDate(g.target_date):'')
+        + (g.standard_source?' \u00B7 '+esc(g.standard_source):'')+'</div></td>'
+        + '<td class="mono">'+(st.value===undefined||st.value===null?'—':fmt1(st.value)+' '+esc(g.units||''))
+        + (st.latest?'<div class="xsmall muted">'+prettyDate(st.latest.date)+'</div>':'')
+        + (st.best!==undefined?'<div class="xsmall muted">best '+fmt1(st.best)+'</div>':'')+'</td>'
+        + '<td class="mono">'+esc(g.operator||'')+' '+esc(g.criterion_value||'—')+' '+esc(g.units||'')+'</td>'
+        + '<td style="color:'+colour+';font-weight:700">'+glyph+esc(st.label)
+        + (st.gap!==undefined && st.state==='notyet'
+            ? '<div class="xsmall" style="font-weight:400">'+fmt1(Math.abs(st.gap))+' '+esc(g.units||'')+' to go</div>' : '')
+        + '</td></tr>';
+    });
+    h += '</tbody></table>';
+  }
+  h += '</div>';
+
+  const host = document.getElementById('view-body');
+  host.innerHTML = h;
+
+  if (anyRecovery){
+    const rc = document.getElementById('recoveryCharts');
+    let inner = '';
+    CONFIG.recoveryMetrics.forEach(function(m){
+      const series = metricSeries(m, days);
+      const bl = baselineOf(series.map(function(p){ return p.value; }));
+      const present = series.filter(function(p){ return p.value!==null; });
+      const last7 = series.slice(-7).map(function(p){ return p.value; }).filter(function(v){ return v!==null; });
+      inner += '<div style="margin-bottom:14px">'
+        + '<div class="row" style="justify-content:space-between;align-items:baseline">'
+        + '<strong class="small">'+esc(m.label)+'</strong>'
+        + '<span class="xsmall muted">'
+        + (last7.length ? '7-day mean '+fmt1(mean(last7))+' '+esc(m.units) : 'no data in last 7 days')
+        + (bl.ready ? ' \u00B7 normal '+fmt1(bl.lo)+'\u2013'+fmt1(bl.hi)+' '+esc(m.units)
+                    : ' \u00B7 normal range needs '+bl.need+' values, have '+bl.n)
+        + '</span></div>'
+        + '<div class="chartwrap" data-chart="'+esc(m.key)+'">'
+        + (present.length ? metricChart(series, m, bl)
+                          : '<div class="nodata small">No data recorded for this metric.</div>')
+        + '</div></div>';
+    });
+    rc.innerHTML = inner;
+    rc.querySelectorAll('.chartwrap').forEach(attachTips);
+  }
+
+  const pc = document.getElementById('painChart');
+  const anyPain = rows('Pain').some(function(r){ return days.indexOf(r.date) !== -1 && num(r.severity) !== null; });
+  if (!anyPain){
+    pc.innerHTML = '<div class="nodata">No pain recorded in the last 28 days.</div>';
+  } else {
+    const res = painLoadChart(days, daily);
+    pc.innerHTML = res.svg
+      + '<div class="legend">'
+      + res.areas.map(function(a,i){
+          return '<span><i class="sw" style="background:'
+            + CONFIG.painPalette[i%CONFIG.painPalette.length]+'"></i>'+esc(a)+'</span>';
+        }).join('')
+      + '<span><i class="sw" style="background:var(--muted);opacity:.32"></i>daily load (AU)</span>'
+      + '</div>'
+      + '<div class="xsmall muted" style="margin-top:6px">Left axis load in AU, right axis pain 0\u201310. '
+      + 'An area rising while load rises is worth noticing; it is not proof of cause.</div>';
+    attachTips(pc);
+  }
+}
+
+function renderReview(){
+  const ref = today();
+  const rv = weeklyReview(ref);
+  let h = '';
+
+  h += '<div class="card span3"><h2>Week to '+prettyDate(ref)+'</h2>';
+  if (!rv.enoughData){
+    h += '<div class="nodata">Not enough logged yet for a weekly review. '
+      + 'It needs at least 7 check-ins or 3 logged sessions.</div></div>';
+    document.getElementById('view-review').innerHTML = h;
+    return;
+  }
+  h += '<div class="row" style="gap:18px;flex-wrap:wrap">'
+    + '<div><div class="big mono">'+rv.sessions+'</div><div class="xsmall muted">sessions completed</div></div>'
+    + '<div><div class="big mono">'+fmtAU(rv.loadThis)+'</div><div class="xsmall muted">load this week (AU)</div></div>'
+    + '<div><div class="big mono">'+(rv.loadPct===null?'—':(rv.loadPct>=0?'+':'')+Math.round(rv.loadPct)+'%')+'</div>'
+    + '<div class="xsmall muted">vs previous week</div></div>'
+    + '</div>';
+  if (Object.keys(rv.byMod).length){
+    h += '<div class="small muted" style="margin-top:8px">'
+      + CONFIG.modalities.filter(function(m){ return rv.byMod[m.id]; })
+          .map(function(m){ return m.label+' \u00D7'+rv.byMod[m.id]; }).join(' \u00B7 ')
+      + (rv.plannedCount ? ' \u00B7 '+rv.sessions+' of '+rv.plannedCount+' planned' : '')
+      + '</div>';
+  }
+  h += '<div class="xsmall muted" style="margin-top:6px">Previous week '+fmtAU(rv.loadPrev)+' AU. '
+    + '<code>change = (this \u2212 previous) \u00F7 previous</code></div></div>';
+
+  // recovery trend table
+  h += '<div class="card span2"><h2>Recovery trend</h2>'
+    + '<table class="rules"><thead><tr><th>Metric</th><th>This week</th><th>Previous</th><th>Change</th></tr></thead><tbody>';
+  rv.recovery.forEach(function(r){
+    const dir = (r.now===null||r.prev===null) ? null : r.now - r.prev;
+    let glyph = '\u2014', colour='var(--muted)';
+    if (dir !== null && Math.abs(dir) > 0.001){
+      const good = (r.metric.better==='high') ? dir>0 : dir<0;
+      glyph = dir>0 ? '\u2191' : '\u2193';
+      colour = good ? 'var(--go)' : 'var(--mod)';
+    }
+    h += '<tr><td>'+esc(r.metric.label)+'</td>'
+      + '<td class="mono'+(r.now===null?' nodata':'')+'">'+(r.now===null?'no data':fmt1(r.now)+' '+esc(r.metric.units))
+      + (r.n?'<div class="xsmall muted">'+r.n+' value'+(r.n===1?'':'s')+'</div>':'')+'</td>'
+      + '<td class="mono'+(r.prev===null?' nodata':'')+'">'+(r.prev===null?'no data':fmt1(r.prev)+' '+esc(r.metric.units))+'</td>'
+      + '<td style="color:'+colour+';font-weight:700">'+glyph+' '
+      + (dir===null?'':fmt1(Math.abs(dir)))+'</td></tr>';
+  });
+  h += '</tbody></table>'
+    + '<div class="xsmall muted" style="margin-top:6px">Means of available values only. '
+    + 'A week with two entries and a week with seven are not equivalent, so the count is shown.</div></div>';
+
+  // pain trend
+  h += '<div class="card"><h2>Pain trend</h2>';
+  if (!rv.pain.length){
+    h += '<div class="small" style="color:var(--go)">\u25CF No active pain reported.</div>';
+  } else {
+    h += rv.pain.map(function(p){
+      const arrow = p.trend==='up'?'\u2191 worse':(p.trend==='down'?'\u2193 better':'\u2192 same');
+      return '<div class="small" style="margin-bottom:6px"><strong>'+esc(p.area)+'</strong> '
+        + p.severity+'/10 \u00B7 day '+p.days+' \u00B7 '+arrow+'</div>';
+    }).join('');
+  }
+  h += '</div>';
+
+  // suggestions
+  h += '<div class="card span3"><h2>Suggested changes \u00B7 at most 3</h2>';
+  if (!rv.suggestions.length){
+    h += '<div class="small" style="color:var(--go)">\u25CF Nothing is outside its threshold this week. '
+      + 'No changes suggested.</div>';
+  } else {
+    h += rv.suggestions.map(function(s,i){
+      return '<div style="margin-bottom:12px">'
+        + '<div style="font-weight:800">'+(i+1)+'. '+esc(s.title)+'</div>'
+        + '<div class="small" style="margin:3px 0">'+esc(s.detail)+'</div>'
+        + '<div class="small muted">'+esc(s.why)+'</div></div>';
+    }).join('');
+  }
+  h += '<div class="xsmall muted">Suggestions come from the thresholds in the config block, '
+    + 'not from a model. Each states its mechanism so you can disagree with it.</div></div>';
+
+  document.getElementById('view-review').innerHTML = h;
+}
+
+/* =========================================================================
+   Shell
+   ========================================================================= */
+function setTab(t){
+  TAB = t;
+  ['today','checkin','load','body','review','data'].forEach(function(k){
+    document.getElementById('view-'+k).hidden = (k!==t);
+  });
+  document.querySelectorAll('nav.tabs button').forEach(function(b){
+    if (b.getAttribute('data-tab')===t) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
+  render();
+  window.scrollTo(0,0);
+}
+
+function render(){
+  document.getElementById('hdr-date').textContent = prettyDate(today());
+  const f = Store.get(KEY.fetched);
+  const sync = document.getElementById('hdr-sync');
+  if (!API.configured()) sync.textContent = 'not connected';
+  else if (!f) sync.textContent = 'never synced';
+  else {
+    const mins = Math.round((Date.now()-new Date(f))/60000);
+    sync.textContent = mins<1 ? 'synced just now'
+      : mins<60 ? 'synced '+mins+' min ago'
+      : mins<1440 ? 'synced '+Math.round(mins/60)+' h ago'
+      : 'synced '+Math.round(mins/1440)+' d ago \u00B7 offline copy';
+  }
+  if (TAB==='today')   renderToday();
+  if (TAB==='checkin') renderCheckin();
+  if (TAB==='load')    renderLoad();
+  if (TAB==='body')    renderBody();
+  if (TAB==='review')  renderReview();
+  if (TAB==='data')    renderData();
+}
+
+async function refresh(){
+  if (!API.configured()) return;
+  const d = await API.bootstrap();
+  DATA = Object.assign({}, EMPTY, d);
+  render();
+}
+
+function initTheme(){
+  const saved = Store.get(KEY.theme);
+  if (saved) document.documentElement.setAttribute('data-theme', saved);
+  document.getElementById('themeBtn').onclick = function(){
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur==='dark' ? 'light' : (cur==='light' ? '' : 'dark');
+    if (next) { document.documentElement.setAttribute('data-theme', next); Store.set(KEY.theme, next); }
+    else { document.documentElement.removeAttribute('data-theme'); Store.del(KEY.theme); }
+    render();
+  };
+}
+
+function init(){
+  initTheme();
+  document.querySelectorAll('nav.tabs button').forEach(function(b){
+    b.onclick = function(){ setTab(b.getAttribute('data-tab')); };
+  });
+  document.getElementById('dataBtn').onclick = function(){ setTab('data'); };
+  setTab(API.configured() ? 'today' : 'data');
+  refresh().catch(function(e){ console.warn('sync failed, using offline copy:', e.message); });
+  if ('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
+}
+
+if (typeof document !== 'undefined' && document.getElementById('view-today')) init();
+
+// Exposed for the test harness; harmless in the browser.
+if (typeof module !== 'undefined' && module.exports){
+  module.exports = {CONFIG, iso, parseISO, addDays, diffDays, isoWeekKey, num, mean, sd,
+                    sessionLoad, rangeOfDays, prettyDate, weekdayOf};
+}
+</script>
+</body>
+</html>
