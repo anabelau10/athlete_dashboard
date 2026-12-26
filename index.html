@@ -55,6 +55,11 @@ header.top{
 header.top h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}
 header.top .sub{color:var(--muted);font-size:12px;margin-left:auto;text-align:right}
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.hdrbtn{
+  font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--border);
+  border-radius:7px;padding:4px 8px;white-space:nowrap;
+}
+.hdrbtn[aria-current="page"]{color:var(--accent);border-color:var(--accent)}
 main{padding:10px 14px;max-width:1280px;margin:0 auto}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
 .card h2{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:700}
@@ -158,8 +163,8 @@ svg.chart .ln28{stroke:var(--muted);stroke-width:2;fill:none;stroke-dasharray:5 
 <body>
 <header class="top">
   <h1 id="hdr-date">—</h1>
-  <button id="themeBtn" class="small muted" aria-label="Toggle colour theme">◑</button>
-  <button id="dataBtn" class="small muted" aria-label="Data and connection settings">⚙</button>
+  <button id="themeBtn" class="hdrbtn" aria-label="Toggle colour theme">◑</button>
+  <button id="dataBtn" class="hdrbtn" aria-label="Data and connection settings">⚙ Data</button>
   <div class="sub" id="hdr-sync">not synced</div>
 </header>
 
@@ -1077,6 +1082,16 @@ function renderToday(){
 
   let h = '';
 
+  // 0. Nothing below means anything without an endpoint, so say so loudly
+  //    rather than showing an empty dashboard that looks broken.
+  if (!API.configured()){
+    h += '<div class="card span3" style="border-color:var(--accent)">'
+      + '<h2 style="color:var(--accent)">Not connected</h2>'
+      + '<div class="small" style="margin-bottom:8px">No Apps Script endpoint is saved on this device, '
+      + 'so nothing can be read or logged yet.</div>'
+      + '<button class="cta" id="goData">Add your endpoint</button></div>';
+  }
+
   // 1. Pain first, unconditionally.
   h += painCard(rd.pain);
 
@@ -1194,6 +1209,8 @@ function renderToday(){
   }
   const btn = document.getElementById('goCheckin');
   if (btn) btn.onclick = function(){ setTab('checkin'); };
+  const dataLink = document.getElementById('goData');
+  if (dataLink) dataLink.onclick = function(){ setTab('data'); };
 }
 
 /* ---- Check-in ---------------------------------------------------------- */
@@ -1578,7 +1595,13 @@ function renderData(){
     {name:'Latest pain entry', when: (function(){ const r=latestRow('Pain',today()); return r?prettyDate(r.date):null; })()}
   ];
 
-  let h = '<div class="card"><h2>Sources</h2><table class="rules"><tbody>'
+  let h = '<div class="card"><h2>Data &amp; connection</h2>'
+    + '<div class="small muted">Reached from \u2699 Data in the header. '
+    + (API.configured() ? 'An endpoint is saved on this device.'
+                        : 'No endpoint saved yet \u2014 see Connection below.')
+    + '</div></div>';
+
+  h += '<div class="card"><h2>Sources</h2><table class="rules"><tbody>'
     + srcs.map(function(s){
         return '<tr><td>'+esc(s.name)+'</td><td'+(s.when?'':' class="nodata"')+'>'
           + esc(s.when || 'no data') + '</td></tr>';
@@ -2160,6 +2183,11 @@ function setTab(t){
     if (b.getAttribute('data-tab')===t) b.setAttribute('aria-current','page');
     else b.removeAttribute('aria-current');
   });
+  // Data is not in the bottom bar, so without this nothing at all appears
+  // selected while you are on it.
+  const dataBtn = document.getElementById('dataBtn');
+  if (t === 'data') dataBtn.setAttribute('aria-current','page');
+  else dataBtn.removeAttribute('aria-current');
   render();
   window.scrollTo(0,0);
 }
