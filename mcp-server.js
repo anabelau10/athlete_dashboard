@@ -11,25 +11,19 @@
  * disagree, and a coaching conversation built on a stale formula is worse than
  * no coaching conversation.
  *
- * Setup (Claude Code):
- *   claude mcp add training -- node /ABSOLUTE/PATH/mcp-server.js
- *   then in your shell profile:
- *     export SHEET_EXEC_URL='https://script.google.com/macros/s/.../exec'
- *     export SHEET_SECRET='...'            # run initSecret to read it back
+ * Credentials live in ~/.config/athlete-dashboard/credentials.json (mode 600):
+ *   { "exec_url": "https://script.google.com/macros/s/.../exec", "secret": "..." }
+ * or in SHEET_EXEC_URL / SHEET_SECRET, which take precedence.
  *
- * Setup (Claude Desktop) — claude_desktop_config.json:
+ * Keeping them in one file outside any repository means no MCP config needs to
+ * hold them. Reads are POSTs carrying the secret in the body, so the /exec URL
+ * on its own grants nothing.
+ *
+ * Register it with:
+ *   devin mcp add training -- node /ABSOLUTE/PATH/mcp-server.js
+ * or in Claude Desktop's claude_desktop_config.json:
  *   { "mcpServers": { "training": {
- *       "command": "node",
- *       "args": ["/ABSOLUTE/PATH/mcp-server.js"],
- *       "env": {
- *         "SHEET_EXEC_URL": "https://script.google.com/macros/s/.../exec",
- *         "SHEET_SECRET": "..."
- *       }
- *   }}}
- *
- * Both values are credentials and belong in your environment, never in the
- * repository. Reads are POSTs carrying the secret in the body, so the URL on
- * its own grants nothing.
+ *       "command": "node", "args": ["/ABSOLUTE/PATH/mcp-server.js"] }}}
  *
  * Protocol: JSON-RPC 2.0 over newline-delimited stdio. Nothing but protocol
  * messages may go to stdout; diagnostics go to stderr.
@@ -37,13 +31,49 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const vm = require('vm');
 
-const EXEC_URL = process.env.SHEET_EXEC_URL || '';
-const SECRET = process.env.SHEET_SECRET || '';
 const CACHE_MS = Number(process.env.SHEET_CACHE_MS || 60000);
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+
+/**
+ * Credentials, in order of preference:
+ *   1. SHEET_EXEC_URL / SHEET_SECRET environment variables
+ *   2. ~/.config/athlete-dashboard/credentials.json
+ *
+ * The file exists so the secret never has to be written into an MCP config
+ * that lives inside this repository. Claude Desktop's config is outside the
+ * repo and is fine, but Devin's local scope is `.devin/` — which is not.
+ * One file, outside any repo, mode 600, referenced by both.
+ */
+const CRED_PATH = path.join(os.homedir(), '.config', 'athlete-dashboard', 'credentials.json');
+let credCache = null;
+
+function creds() {
+  if (credCache && credCache.url && credCache.secret) return credCache;
+
+  let url = process.env.SHEET_EXEC_URL || '';
+  let secret = process.env.SHEET_SECRET || '';
+
+  if (!url || !secret) {
+    try {
+      const stat = fs.statSync(CRED_PATH);
+      if (stat.mode & 0o077) {
+        log('WARNING: ' + CRED_PATH + ' is readable by other users. Run: chmod 600 ' + CRED_PATH);
+      }
+      const j = JSON.parse(fs.readFileSync(CRED_PATH, 'utf8'));
+      url = url || j.exec_url || '';
+      secret = secret || j.secret || '';
+    } catch (e) {
+      // Absent or unreadable is not an error here; the caller reports it.
+    }
+  }
+
+  credCache = { url: url, secret: secret };
+  return credCache;
+}
 
 // ---------------------------------------------------------------------------
 // Load the dashboard's calculation layer
@@ -85,20 +115,21 @@ function log() {
 let cache = { at: 0, data: null };
 
 async function ensureData() {
-  if (!EXEC_URL) {
-    throw new Error('SHEET_EXEC_URL is not set. Point it at your Apps Script /exec URL.');
-  }
-  if (!SECRET) {
-    throw new Error('SHEET_SECRET is not set. Reads require it; run initSecret in Apps Script to read it back.');
+  const c = creds();
+  if (!c.url || !c.secret) {
+    throw new Error(
+      'No credentials. Set SHEET_EXEC_URL and SHEET_SECRET, or create ' + CRED_PATH +
+      ' containing {"exec_url":"https://script.google.com/macros/s/.../exec","secret":"..."} ' +
+      '(run initSecret in Apps Script to read the secret back).');
   }
   if (cache.data && Date.now() - cache.at < CACHE_MS) {
     setData(cache.data);
     return cache.data;
   }
-  const res = await fetch(EXEC_URL, {
+  const res = await fetch(c.url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ secret: SECRET, action: 'bootstrap' })
+    body: JSON.stringify({ secret: c.secret, action: 'bootstrap' })
   });
   if (!res.ok) throw new Error('HTTP ' + res.status + ' from the Sheet endpoint');
 
@@ -586,4 +617,7 @@ process.stdin.on('data', function (chunk) {
 
 process.stdin.on('end', function () { process.exit(0); });
 
-log('ready' + (EXEC_URL ? '' : ' — WARNING: SHEET_EXEC_URL is not set, every tool call will fail'));
+const _c = creds();
+log('ready' + (_c.url && _c.secret
+  ? ''
+  : ' — WARNING: no credentials found, every tool call will fail. See ' + CRED_PATH));

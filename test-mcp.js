@@ -4,6 +4,9 @@
  * stdio JSON-RPC, so the protocol handling is exercised, not just the tools.
  */
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { spawn } = require('child_process');
 const assert = require('assert');
 
@@ -232,8 +235,14 @@ mock.listen(0, '127.0.0.1', async function () {
     });
 
     console.log('\nFailure handling');
+    // HOME is redirected to an empty directory so this child cannot fall back
+    // to the developer's real credentials file. Without this the test made a
+    // live request to the actual Sheet, which is both wrong and slow.
+    const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-test-home-'));
     const child2 = spawn('node', [__dirname + '/mcp-server.js'], {
-      env: Object.assign({}, process.env, { SHEET_EXEC_URL: '', SHEET_SECRET: 'test-secret' }),
+      env: Object.assign({}, process.env, {
+        SHEET_EXEC_URL: '', SHEET_SECRET: '', HOME: emptyHome, USERPROFILE: emptyHome
+      }),
       stdio: ['pipe', 'pipe', 'pipe']
     });
     const r2 = await new Promise(function (resolve) {
