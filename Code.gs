@@ -196,9 +196,15 @@ function doGet(e) {
   });
 }
 
+/**
+ * Returns null when the tab does not exist, which is NOT the same as an empty
+ * tab. Collapsing the two to [] hid a missing-schema bug behind a dashboard
+ * that looked merely empty.
+ */
 function readTab(tab, since) {
   const sheet = getSS().getSheetByName(tab);
-  if (!sheet || sheet.getLastRow() < 2) return [];
+  if (!sheet) return null;
+  if (sheet.getLastRow() < 2) return [];
 
   const values = sheet.getDataRange().getDisplayValues();
   const headers = values[0];
@@ -245,8 +251,16 @@ function doPost(e) {
     try {
       const since = (body.payload && body.payload.since) || '';
       const data = {};
-      Object.keys(SCHEMA).forEach(function (tab) { data[tab] = readTab(tab, since); });
-      return json({ ok: true, serverTime: new Date().toISOString(), data: data });
+      const missing = [];
+      Object.keys(SCHEMA).forEach(function (tab) {
+        const rows = readTab(tab, since);
+        if (rows === null) { missing.push(tab); data[tab] = []; }
+        else data[tab] = rows;
+      });
+      return json({
+        ok: true, serverTime: new Date().toISOString(), data: data,
+        missingTabs: missing   // non-empty means setupSheet has not run here
+      });
     } catch (err) {
       return json({ ok: false, error: String(err) });
     }

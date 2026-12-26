@@ -419,6 +419,9 @@ const API = {
         : 'Unreadable response from the Sheet');
     }
     if (!j.ok) throw new Error(j.error || 'server error');
+    // A missing tab is not an empty tab. Writes to it will fail, so this must
+    // be shown rather than presented as "no data yet".
+    MISSING_TABS = Array.isArray(j.missingTabs) ? j.missingTabs : [];
     Store.setJSON(KEY.data, j.data);
     Store.set(KEY.fetched, new Date().toISOString());
     return j.data;
@@ -504,6 +507,7 @@ const EMPTY = {Blocks:[],Sessions:[],Checkins:[],Pain:[],Tests:[],Gates:[],
                Competitions:[],Creatine:[],HealthDaily:[]};
 let DATA = Object.assign({}, EMPTY, Store.getJSON(KEY.data) || {});
 let TAB = 'today';
+let MISSING_TABS = [];
 
 function rows(tab){ return Array.isArray(DATA[tab]) ? DATA[tab] : []; }
 
@@ -1090,6 +1094,19 @@ function renderToday(){
       + '<div class="small" style="margin-bottom:8px">No Apps Script endpoint is saved on this device, '
       + 'so nothing can be read or logged yet.</div>'
       + '<button class="cta" id="goData">Add your endpoint</button></div>';
+  }
+
+  // 0a. An incomplete schema makes every write fail. Say so explicitly instead
+  //     of rendering an empty dashboard that looks merely new.
+  if (MISSING_TABS.length){
+    h += '<div class="card span3" style="border-color:var(--hold)">'
+      + '<h2 style="color:var(--hold)">\u26D4 Sheet is missing ' + MISSING_TABS.length + ' tab'
+      + (MISSING_TABS.length===1?'':'s') + '</h2>'
+      + '<div class="small" style="margin-bottom:6px">Nothing can be logged to '
+      + '<code>' + MISSING_TABS.map(esc).join('</code>, <code>') + '</code>. '
+      + 'In Apps Script, run <code>setupSheet</code> to create them.</div>'
+      + '<div class="xsmall muted">An absent tab is not an empty tab \u2014 writes to it are rejected.</div>'
+      + '</div>';
   }
 
   // 0b. A stuck queue must be visible and diagnosable, not silently "pending

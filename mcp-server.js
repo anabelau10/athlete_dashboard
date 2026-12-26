@@ -145,6 +145,14 @@ async function ensureData() {
   }
   if (!json.ok) throw new Error(json.error || 'Sheet endpoint reported an error');
 
+  // An absent tab reads as empty, which would otherwise be reported as "no
+  // data yet" when in fact nothing can ever be written to it.
+  if (Array.isArray(json.missingTabs) && json.missingTabs.length) {
+    throw new Error('The Sheet is missing these tabs: ' + json.missingTabs.join(', ') +
+      '. Run setupSheet in Apps Script. Until then nothing can be logged to them, ' +
+      'and any figures here would be misleading.');
+  }
+
   cache = { at: Date.now(), data: json.data };
   setData(json.data);
   return json.data;
