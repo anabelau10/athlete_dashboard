@@ -227,7 +227,7 @@ function migrateLegacy(sourceId, commit) {
   }
 
   if (!commit) {
-    lines.unshift('DRY RUN — nothing written. Run migrateCommit() when this looks right.', '');
+    lines.unshift('DRY RUN — nothing written. Run runMigrationCommit when this looks right.', '');
     Logger.log(lines.join('\n'));
     return lines.join('\n');
   }
