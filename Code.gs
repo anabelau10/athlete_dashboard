@@ -125,6 +125,38 @@ function initSecret() {
              '\n\nIt will not be shown again, but you can re-run this to read it back.');
 }
 
+/**
+ * Diagnostic. Writes one row to Checkins using exactly the same code path as a
+ * real check-in, but called directly from the editor — no network, no client,
+ * no secret.
+ *
+ *   Passes  -> the server side is fine, so the problem is the request never
+ *              arriving. Look at the dashboard's message and the sync chip.
+ *   Throws  -> the problem is here, and the error says where.
+ *
+ * The row is dated 1900-01-01 so it cannot be mistaken for real data, and is
+ * ignored by every window the dashboard computes. Delete it when you are done.
+ */
+function selfTestWrite() {
+  const ss = getSS();
+  const sheet = ss.getSheetByName('Checkins');
+  if (!sheet) throw new Error('No Checkins tab. Run setupSheet first.');
+
+  const before = sheet.getLastRow();
+  writeRow('Checkins', {
+    date: '1900-01-01', sleep_hours: 7, sleep_quality: 3, energy: 3,
+    soreness: 0, stress: 2, illness: false, notes: 'self test', source: 'selftest'
+  }, UPSERT_KEYS.Checkins);
+  const after = sheet.getLastRow();
+
+  Logger.log('Checkins rows before: ' + before + ', after: ' + after +
+    (after > before
+      ? '\n\nPASS — the server can write. Delete the 1900-01-01 row, then the ' +
+        'problem is between your phone and here.'
+      : '\n\nRow count did not change. If a 1900-01-01 row already existed it was ' +
+        'updated in place, which is also a pass.'));
+}
+
 function setupSheet() {
   const ss = getSS();
   Object.keys(SCHEMA).forEach(function (tab) {
