@@ -13,18 +13,23 @@
  *
  * Setup (Claude Code):
  *   claude mcp add training -- node /ABSOLUTE/PATH/mcp-server.js
- *   then set the endpoint in your shell profile:
- *   export SHEET_EXEC_URL='https://script.google.com/macros/s/.../exec'
+ *   then in your shell profile:
+ *     export SHEET_EXEC_URL='https://script.google.com/macros/s/.../exec'
+ *     export SHEET_SECRET='...'            # run initSecret to read it back
  *
  * Setup (Claude Desktop) — claude_desktop_config.json:
  *   { "mcpServers": { "training": {
  *       "command": "node",
  *       "args": ["/ABSOLUTE/PATH/mcp-server.js"],
- *       "env": { "SHEET_EXEC_URL": "https://script.google.com/macros/s/.../exec" }
+ *       "env": {
+ *         "SHEET_EXEC_URL": "https://script.google.com/macros/s/.../exec",
+ *         "SHEET_SECRET": "..."
+ *       }
  *   }}}
  *
- * The /exec URL is a credential. It belongs in your environment, never in the
- * repository.
+ * Both values are credentials and belong in your environment, never in the
+ * repository. Reads are POSTs carrying the secret in the body, so the URL on
+ * its own grants nothing.
  *
  * Protocol: JSON-RPC 2.0 over newline-delimited stdio. Nothing but protocol
  * messages may go to stdout; diagnostics go to stderr.
@@ -36,6 +41,7 @@ const path = require('path');
 const vm = require('vm');
 
 const EXEC_URL = process.env.SHEET_EXEC_URL || '';
+const SECRET = process.env.SHEET_SECRET || '';
 const CACHE_MS = Number(process.env.SHEET_CACHE_MS || 60000);
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
@@ -82,11 +88,18 @@ async function ensureData() {
   if (!EXEC_URL) {
     throw new Error('SHEET_EXEC_URL is not set. Point it at your Apps Script /exec URL.');
   }
+  if (!SECRET) {
+    throw new Error('SHEET_SECRET is not set. Reads require it; run initSecret in Apps Script to read it back.');
+  }
   if (cache.data && Date.now() - cache.at < CACHE_MS) {
     setData(cache.data);
     return cache.data;
   }
-  const res = await fetch(EXEC_URL + '?action=bootstrap&t=' + Date.now());
+  const res = await fetch(EXEC_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ secret: SECRET, action: 'bootstrap' })
+  });
   if (!res.ok) throw new Error('HTTP ' + res.status + ' from the Sheet endpoint');
 
   const body = await res.text();

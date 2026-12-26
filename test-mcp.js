@@ -65,7 +65,7 @@ const mock = http.createServer(function (req, res) {
 mock.listen(0, '127.0.0.1', async function () {
   const url = 'http://127.0.0.1:' + mock.address().port + '/exec';
   const child = spawn('node', [__dirname + '/mcp-server.js'], {
-    env: Object.assign({}, process.env, { SHEET_EXEC_URL: url }),
+    env: Object.assign({}, process.env, { SHEET_EXEC_URL: url, SHEET_SECRET: 'test-secret' }),
     stdio: ['pipe', 'pipe', 'pipe']
   });
 
@@ -233,7 +233,7 @@ mock.listen(0, '127.0.0.1', async function () {
 
     console.log('\nFailure handling');
     const child2 = spawn('node', [__dirname + '/mcp-server.js'], {
-      env: Object.assign({}, process.env, { SHEET_EXEC_URL: '' }),
+      env: Object.assign({}, process.env, { SHEET_EXEC_URL: '', SHEET_SECRET: 'test-secret' }),
       stdio: ['pipe', 'pipe', 'pipe']
     });
     const r2 = await new Promise(function (resolve) {

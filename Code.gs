@@ -145,20 +145,23 @@ function setupSheet() {
 // ---------------------------------------------------------------------------
 // Read
 // ---------------------------------------------------------------------------
+/**
+ * Deliberately serves no data.
+ *
+ * A GET cannot carry the shared secret except in the query string, which ends
+ * up in browser history, screen shares and Google's request logs. So reads go
+ * through doPost instead, where the secret travels in the body.
+ *
+ * The practical effect: the /exec URL on its own is useless. Whoever holds it
+ * also needs the secret. This endpoint exists only so that opening the URL in
+ * a browser returns something harmless instead of the training log.
+ */
 function doGet(e) {
-  try {
-    const params = (e && e.parameter) || {};
-    if (params.action !== 'bootstrap') return json({ ok: false, error: 'unknown action' });
-
-    const since = params.since || '';
-    const out = { ok: true, serverTime: new Date().toISOString(), data: {} };
-    Object.keys(SCHEMA).forEach(function (tab) {
-      out.data[tab] = readTab(tab, since);
-    });
-    return json(out);
-  } catch (err) {
-    return json({ ok: false, error: String(err) });
-  }
+  return json({
+    ok: true,
+    service: 'training-dashboard',
+    hint: 'Reads require POST {secret, action:"bootstrap"}.'
+  });
 }
 
 function readTab(tab, since) {
@@ -194,15 +197,32 @@ const ACTION_TO_TAB = {
 };
 
 function doPost(e) {
+  let body;
+  try {
+    body = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return json({ ok: false, error: 'malformed request body' });
+  }
+
+  const expected = PropertiesService.getScriptProperties().getProperty('SHARED_SECRET');
+  if (!expected) return json({ ok: false, error: 'server has no SHARED_SECRET set — run initSecret' });
+  if (body.secret !== expected) return json({ ok: false, error: 'unauthorised' });
+
+  // Reads take no lock: they must not block a check-in trying to write.
+  if (body.action === 'bootstrap') {
+    try {
+      const since = (body.payload && body.payload.since) || '';
+      const data = {};
+      Object.keys(SCHEMA).forEach(function (tab) { data[tab] = readTab(tab, since); });
+      return json({ ok: true, serverTime: new Date().toISOString(), data: data });
+    } catch (err) {
+      return json({ ok: false, error: String(err) });
+    }
+  }
+
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
-
-    const body = JSON.parse(e.postData.contents);
-    const expected = PropertiesService.getScriptProperties().getProperty('SHARED_SECRET');
-    if (!expected || body.secret !== expected) {
-      return json({ ok: false, error: 'unauthorised' });
-    }
 
     const tab = ACTION_TO_TAB[body.action];
     if (!tab) return json({ ok: false, error: 'unknown action: ' + body.action });
