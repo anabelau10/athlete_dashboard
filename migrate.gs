@@ -2,9 +2,10 @@
  * One-off migration from the prep_app Sheet into the new schema.
  *
  * Paste alongside Code.gs in the NEW spreadsheet's Apps Script project, then:
- *   1. migrateDryRun('<old spreadsheet id>')   — reports, writes nothing
- *   2. check the log, fix anything listed under UNMAPPED
- *   3. migrateCommit('<old spreadsheet id>')   — writes
+ *   1. set LEGACY_SHEET_ID below
+ *   2. Run > runMigrationDryRun   — reports to the log, writes nothing
+ *   3. read the log, check anything listed under UNMAPPED
+ *   4. Run > runMigrationCommit   — writes
  *
  * The source spreadsheet is opened read-only and is never modified.
  *
@@ -12,6 +13,18 @@
  *   id · source · date · type · blockName · duration · rpe · notes · taken
  *     · leftAnkle · rightAnkle · shoulder · loggedAt
  */
+
+/**
+ * The id of your old prep_app spreadsheet, taken from its URL:
+ *   docs.google.com/spreadsheets/d/<THIS PART>/edit
+ *
+ * It lives here because the Apps Script Run button cannot pass arguments to a
+ * function, so the two wrappers at the bottom of this file take none.
+ * A spreadsheet id is not a secret on its own — the sheet is still protected by
+ * Google account permissions — but this file is committed, so leave it blank
+ * before pushing if you would rather it not be public.
+ */
+const LEGACY_SHEET_ID = '';
 
 // prep_app tracked three areas. The new enum is wider, so these map across.
 // 'shoulder' carried no side in the old app, so it maps to an unsided value
@@ -73,6 +86,20 @@ function normDate(raw) {
   const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);   // dd/mm/yyyy
   if (dmy) return dmy[3] + '-' + ('0' + dmy[2]).slice(-2) + '-' + ('0' + dmy[1]).slice(-2);
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Run these two from the editor's function dropdown. They take no arguments,
+// so they work with the Run button.
+// ---------------------------------------------------------------------------
+function runMigrationDryRun() {
+  if (!LEGACY_SHEET_ID) throw new Error('Set LEGACY_SHEET_ID at the top of migrate.gs first');
+  return migrateDryRun(LEGACY_SHEET_ID);
+}
+
+function runMigrationCommit() {
+  if (!LEGACY_SHEET_ID) throw new Error('Set LEGACY_SHEET_ID at the top of migrate.gs first');
+  return migrateCommit(LEGACY_SHEET_ID);
 }
 
 function migrateDryRun(sourceId) { return migrateLegacy(sourceId, false); }
