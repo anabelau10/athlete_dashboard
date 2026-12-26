@@ -1092,6 +1092,21 @@ function renderToday(){
       + '<button class="cta" id="goData">Add your endpoint</button></div>';
   }
 
+  // 0b. A stuck queue must be visible and diagnosable, not silently "pending
+  //     forever". Carries the server's own words and a way to retry.
+  if (Queue.pending()){
+    h += '<div class="card span3" style="border-color:var(--mod)">'
+      + '<h2 style="color:var(--mod)">\u26A0 ' + Queue.pending() + ' entr'
+      + (Queue.pending()===1?'y':'ies') + ' not yet in the Sheet</h2>'
+      + '<div class="small" style="margin-bottom:6px">Saved on this device, so nothing is lost. '
+      + 'They will send automatically when the problem clears.</div>'
+      + (Queue.lastError
+          ? '<div class="small" style="color:var(--hold);margin-bottom:8px"><code>'
+            + esc(Queue.lastError) + '</code></div>'
+          : '')
+      + '<button class="cta" id="retrySync">Try sending now</button></div>';
+  }
+
   // 1. Pain first, unconditionally.
   h += painCard(rd.pain);
 
@@ -1211,6 +1226,14 @@ function renderToday(){
   if (btn) btn.onclick = function(){ setTab('checkin'); };
   const dataLink = document.getElementById('goData');
   if (dataLink) dataLink.onclick = function(){ setTab('data'); };
+  const retry = document.getElementById('retrySync');
+  if (retry) retry.onclick = async function(){
+    retry.disabled = true;
+    retry.textContent = 'Sending\u2026';
+    const sent = await Queue.flush();
+    if (sent) { try { await refresh(); } catch(e){} }
+    render();
+  };
 }
 
 /* ---- Check-in ---------------------------------------------------------- */
@@ -1452,11 +1475,15 @@ async function saveCheckin(){
   if (drained){
     try { await refresh(); } catch(e){}
     msg.textContent = 'Saved.';
+    setTab('today');
   } else {
-    msg.textContent = 'Saved on this device \u00B7 ' + Queue.pending()
-      + ' waiting to sync. ' + Queue.lastError;
+    // Stay put. Navigating away would re-render and destroy the only
+    // explanation of what went wrong.
+    msg.innerHTML = '<strong>Saved on this device.</strong> '
+      + Queue.pending() + ' entr' + (Queue.pending()===1?'y':'ies')
+      + ' waiting to reach the Sheet \u2014 nothing is lost.<br>'
+      + '<span style="color:var(--hold)">' + esc(Queue.lastError) + '</span>';
   }
-  setTab('today');
 }
 
 // Mirror a queued write into the in-memory copy so the dashboard reflects it
