@@ -305,11 +305,32 @@ check('normal range withheld below 14 values', function(){
   assert.strictEqual(b.need, 14);
 });
 check('normal range appears at 14 values and brackets the mean', function(){
-  setData({Checkins: full.slice(0,16)});
+  // Values must actually vary, or the range is degenerate — see below.
+  const varied = [];
+  for (let i=0;i<16;i++) varied.push({date:d(-i), sleep_hours: 7 + (i%5)*0.25});
+  setData({Checkins: varied});
   const s = T.metricSeries(SLEEP, T.rangeOfDays(REF,28));
   const b = T.baselineOf(s.map(function(p){ return p.value; }));
   assert.strictEqual(b.ready, true);
-  assert.ok(b.lo <= b.mean && b.mean <= b.hi);
+  assert.ok(b.lo < b.mean && b.mean < b.hi);
+});
+check('identical values give no normal range, not a zero-width one', function(){
+  // Easy to hit on the 1-5 scales: scoring energy 4 every day for a fortnight
+  // would otherwise produce a range of 4.0-4.0, against which a single 3 reads
+  // as abnormal.
+  setData({Checkins: full});          // every sleep_hours is 8
+  const s = T.metricSeries(SLEEP, T.rangeOfDays(REF,28));
+  const b = T.baselineOf(s.map(function(p){ return p.value; }));
+  assert.strictEqual(b.ready, false);
+  assert.strictEqual(b.degenerate, true);
+  assert.strictEqual(b.lo, undefined, 'a zero-width range was published');
+  assert.ok(/identical/.test(b.reason), b.reason);
+});
+check('withheld ranges always explain themselves', function(){
+  setData({Checkins: full.slice(0,3)});
+  const s = T.metricSeries(SLEEP, T.rangeOfDays(REF,28));
+  const b = T.baselineOf(s.map(function(p){ return p.value; }));
+  assert.ok(b.reason && b.reason.length > 10, 'no reason given for withholding');
 });
 check('gaps stay null, never interpolated or zeroed', function(){
   setData({Checkins:[{date:d(-5), sleep_hours:8}, {date:d(-1), sleep_hours:6}]});

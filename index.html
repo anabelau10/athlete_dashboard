@@ -1637,8 +1637,18 @@ function metricSeries(metric, days){
 function baselineOf(values){
   const vals = values.filter(function(v){ return v !== null; });
   const need = CONFIG.thresholds.minValuesForRange;
-  if (vals.length < need) return {ready:false, n:vals.length, need:need};
+  if (vals.length < need){
+    return {ready:false, n:vals.length, need:need,
+            reason:'needs ' + need + ' values, has ' + vals.length};
+  }
   const m = mean(vals), s = sd(vals);
+  // Zero spread gives a range of [mean, mean], against which any variation at
+  // all reads as abnormal. Reachable on the 1-5 scales, where the same score
+  // every day is perfectly plausible. Withheld rather than reported.
+  if (!s || s < 1e-9){
+    return {ready:false, n:vals.length, need:need, mean:m, sd:0, degenerate:true,
+            reason:'every value identical (' + fmt1(m) + ') — no spread to describe'};
+  }
   return {ready:true, n:vals.length, mean:m, sd:s, lo:m-s, hi:m+s};
 }
 
@@ -2010,7 +2020,7 @@ function renderBody(){
         + '<span class="xsmall muted">'
         + (last7.length ? '7-day mean '+fmt1(mean(last7))+' '+esc(m.units) : 'no data in last 7 days')
         + (bl.ready ? ' \u00B7 normal '+fmt1(bl.lo)+'\u2013'+fmt1(bl.hi)+' '+esc(m.units)
-                    : ' \u00B7 normal range needs '+bl.need+' values, have '+bl.n)
+                    : ' \u00B7 no normal range: '+esc(bl.reason))
         + '</span></div>'
         + '<div class="chartwrap" data-chart="'+esc(m.key)+'">'
         + (present.length ? metricChart(series, m, bl)
