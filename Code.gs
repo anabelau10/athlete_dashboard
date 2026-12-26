@@ -71,6 +71,33 @@ const DATE_COLUMNS = ['date', 'start_date', 'end_date', 'travel_start',
 // ---------------------------------------------------------------------------
 // Setup
 // ---------------------------------------------------------------------------
+
+/**
+ * Generates the shared secret and stores it in Script Properties, then prints
+ * it once to the execution log for you to paste into the dashboard.
+ *
+ * Doing it here rather than in a terminal means the secret never passes through
+ * a shell history, a chat, or this repository.
+ *
+ * Apps Script exposes no cryptographic RNG. Utilities.getUuid() returns a
+ * type-4 UUID, which is the strongest source readily available; two of them
+ * concatenated give ample entropy for a bearer token of this kind.
+ * Math.random() would NOT be acceptable here.
+ */
+function initSecret() {
+  const props = PropertiesService.getScriptProperties();
+  const existing = props.getProperty('SHARED_SECRET');
+  if (existing) {
+    Logger.log('A secret already exists. Paste this into the dashboard:\n\n' + existing +
+               '\n\nTo rotate it, delete SHARED_SECRET in Project Settings and run this again.');
+    return;
+  }
+  const secret = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  props.setProperty('SHARED_SECRET', secret);
+  Logger.log('Secret generated and stored. Paste this into the dashboard:\n\n' + secret +
+             '\n\nIt will not be shown again, but you can re-run this to read it back.');
+}
+
 function setupSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(SCHEMA).forEach(function (tab) {
