@@ -73,6 +73,33 @@ const DATE_COLUMNS = ['date', 'start_date', 'end_date', 'travel_start',
 // ---------------------------------------------------------------------------
 
 /**
+ * The target spreadsheet.
+ *
+ * Works for a script bound to a Sheet (Extensions > Apps Script) and for a
+ * standalone script, where getActiveSpreadsheet() returns null. In the
+ * standalone case, add a SPREADSHEET_ID script property holding the id from
+ * your sheet's URL: docs.google.com/spreadsheets/d/<THIS PART>/edit
+ *
+ * The id is not a credential on its own — the sheet is still protected by
+ * Google account permissions — but it lives in Script Properties rather than
+ * in this file, which is committed to a public repository.
+ */
+function getSS() {
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) return active;
+
+  const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!id) {
+    throw new Error(
+      'This script is not attached to a spreadsheet. Either (a) open your Sheet ' +
+      'and use Extensions > Apps Script so the script is bound to it, or (b) add ' +
+      'a script property named SPREADSHEET_ID containing the id from your sheet ' +
+      'URL (the part between /d/ and /edit).');
+  }
+  return SpreadsheetApp.openById(id);
+}
+
+/**
  * Generates the shared secret and stores it in Script Properties, then prints
  * it once to the execution log for you to paste into the dashboard.
  *
@@ -99,7 +126,7 @@ function initSecret() {
 }
 
 function setupSheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   Object.keys(SCHEMA).forEach(function (tab) {
     let sheet = ss.getSheetByName(tab);
     if (!sheet) sheet = ss.insertSheet(tab);
@@ -135,7 +162,7 @@ function doGet(e) {
 }
 
 function readTab(tab, since) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
+  const sheet = getSS().getSheetByName(tab);
   if (!sheet || sheet.getLastRow() < 2) return [];
 
   const values = sheet.getDataRange().getDisplayValues();
@@ -207,7 +234,7 @@ function doPost(e) {
 }
 
 function writeRow(tab, payload, keyColumns) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
+  const sheet = getSS().getSheetByName(tab);
   if (!sheet) throw new Error('missing tab: ' + tab);
 
   const headers = SCHEMA[tab];
@@ -230,7 +257,7 @@ function writeRow(tab, payload, keyColumns) {
 }
 
 function updateSessionById(payload) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Sessions');
+  const sheet = getSS().getSheetByName('Sessions');
   const headers = SCHEMA.Sessions;
   const idIdx = headers.indexOf('session_id');
   if (sheet.getLastRow() < 2) return false;

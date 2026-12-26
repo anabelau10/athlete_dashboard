@@ -233,7 +233,7 @@ function migrateLegacy(sourceId, commit) {
   }
 
   // ---- write -------------------------------------------------------------
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   Object.keys(out).forEach(function (tab) {
     if (!out[tab].length) return;
     const sheet = ss.getSheetByName(tab);
