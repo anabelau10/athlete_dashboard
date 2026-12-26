@@ -17,7 +17,9 @@ const EXPORTS = ['buildDaily','evaluateReadiness','loadSummary','precompWindow',
                  'distinctLoggedDays','isoWeekKey','nextComp','isTravelDay','weekdayOf',
                  'parseISO','addDays','diffDays','hrvBaseline','rhrBaseline',
                  // Phase 2
-                 'metricSeries','baselineOf','rollingMeanSeries','gateStatus','weeklyReview'];
+                 'metricSeries','baselineOf','rollingMeanSeries','gateStatus','weeklyReview',
+                 // Camps and the write queue
+                 'campSoon','genId','applyLocally','Queue'];
 
 const src = m[1]
   + '\nglobalThis.__T = {' + EXPORTS.join(',') + '};'
@@ -32,10 +34,33 @@ const T = ctx.__T;
 const setData = ctx.__setData;
 
 let pass = 0, fail = 0;
+
+function ok(name){ console.log('  PASS  ' + name); pass++; }
+function no(name, e){ console.log('  FAIL  ' + name + '\n        ' + e.message); fail++; }
+
 function check(name, fn){
-  try { fn(); console.log('  PASS  ' + name); pass++; }
-  catch (e){ console.log('  FAIL  ' + name + '\n        ' + e.message); fail++; }
+  try { fn(); ok(name); }
+  catch (e){ no(name, e); }
 }
+
+/**
+ * Async checks are deferred AND serialised. They are stored uninvoked and run
+ * one at a time at the end, because two async bodies started together both
+ * execute synchronously up to their first await — which lets a later test
+ * mutate shared state out from under an earlier one's assertion.
+ */
+const asyncChecks = [];
+function checkAsync(name, fn){ asyncChecks.push({name:name, fn:fn}); }
+
+async function runAsyncChecks(){
+  if (!asyncChecks.length) return;
+  console.log('\nAsync checks');
+  for (const c of asyncChecks){
+    try { await c.fn(); ok(c.name); }
+    catch (e){ no(c.name, e); }
+  }
+}
+
 function section(s){ console.log('\n' + s); }
 
 const REF = '2026-12-23';           // fixed "today" for determinism
@@ -445,6 +470,111 @@ check('review withheld when too little is logged', function(){
 });
 
 /* ------------------------------------------------------------------ */
+section('Training camps vs competitions');
+const CAMP = {comp_id:'GBCAMP1', name:'GB U24 training weekend', start_date:d(1),
+              end_date:d(2), priority:'A', type:'camp', date_status:'confirmed'};
+
+check('a camp does NOT trigger the 48-hour taper rule', function(){
+  ctx.__setComps([CAMP]);
+  setData({Checkins:full});
+  assert.strictEqual(T.precompWindow(REF), null,
+    'a training weekend was treated as something to taper for');
+});
+check('a tournament on the same date DOES trigger it', function(){
+  ctx.__setComps([Object.assign({}, CAMP, {type:'tournament'})]);
+  assert.ok(T.precompWindow(REF));
+});
+check('a camp is flagged the day before, separately', function(){
+  ctx.__setComps([CAMP]);
+  const c = T.campSoon(REF);
+  assert.ok(c, 'camp not detected');
+  assert.strictEqual(c.daysOut, 1);
+});
+check('camp focus says do not arrive empty, and is not a taper', function(){
+  ctx.__setComps([CAMP]);
+  setData({Checkins:full});
+  const f = T.deriveFocus(T.evaluateReadiness(REF), REF);
+  assert.ok(/tank|heavy weekend/i.test(f.text), f.text);
+  assert.ok(/not a taper/i.test(f.why), f.why);
+});
+check('selection and trial events still taper', function(){
+  ['selection','trial'].forEach(function(ty){
+    ctx.__setComps([Object.assign({}, CAMP, {type:ty})]);
+    assert.ok(T.precompWindow(REF), ty + ' did not trigger the rule');
+  });
+});
+check('camp still counts toward load like any other training', function(){
+  // Sessions logged during a camp are ordinary sessions; nothing excludes them.
+  ctx.__setComps([CAMP]);
+  setData({Sessions:[{session_id:'c1', date:REF, modality:'pitch',
+                      completed_minutes:240, completed_srpe:8, status:'completed'}]});
+  assert.strictEqual(T.loadSummary(T.buildDaily(), REF).acute, 1920);
+});
+
+/* ------------------------------------------------------------------ */
+section('Write queue');
+const Q = ctx.__T.Queue;
+
+check('ids are unique across rapid calls', function(){
+  const seen = {};
+  for (let i=0;i<500;i++){
+    const id = ctx.__T.genId();
+    assert.ok(!seen[id], 'duplicate id generated');
+    seen[id] = 1;
+  }
+});
+check('queued write shows locally straight away', function(){
+  setData({});
+  ctx.__T.applyLocally('checkin', {date:REF, sleep_hours:7.5, energy:4});
+  assert.strictEqual(T.distinctCheckinDays(), 1);
+});
+check('local apply upserts rather than duplicating', function(){
+  setData({});
+  ctx.__T.applyLocally('checkin', {date:REF, sleep_hours:7});
+  ctx.__T.applyLocally('checkin', {date:REF, sleep_hours:8});
+  assert.strictEqual(T.distinctCheckinDays(), 1);
+  const r = T.evaluateReadiness(REF).rules.find(function(x){ return x.name==='Sleep'; });
+  assert.strictEqual(r.value, '8.0 h');
+});
+check('two pain slots on one day both persist locally', function(){
+  setData({});
+  ctx.__T.applyLocally('pain', {date:REF, time_of_day:'morning', area:'Ankle L', severity:3});
+  ctx.__T.applyLocally('pain', {date:REF, time_of_day:'evening', area:'Ankle L', severity:6});
+  assert.strictEqual(T.activePain(REF)[0].severity, 6);
+});
+check('distinct sessions do not collide, re-sent ones do not duplicate', function(){
+  setData({});
+  const a = {session_id:'S-a', date:REF, modality:'gym', completed_minutes:60, completed_srpe:7};
+  const b = {session_id:'S-b', date:REF, modality:'pitch', completed_minutes:90, completed_srpe:8};
+  ctx.__T.applyLocally('session', a);
+  ctx.__T.applyLocally('session', b);
+  ctx.__T.applyLocally('session', a);          // a retry of the same write
+  assert.strictEqual(T.buildDaily()[REF].sessions.length, 2);
+  assert.strictEqual(T.loadSummary(T.buildDaily(), REF).acute, 60*7 + 90*8);
+});
+checkAsync('queue reports not-connected rather than silently dropping', async function(){
+  Q.items = [{qid:'x', action:'checkin', payload:{date:REF}}];
+  // No URL or secret is configured in this harness.
+  const drained = await Q.flush();
+  assert.strictEqual(drained, false);
+  assert.strictEqual(Q.pending(), 1, 'a write was dropped');
+  assert.ok(/Not connected/i.test(Q.lastError), Q.lastError);
+  Q.items = [];
+});
+checkAsync('empty queue drains trivially', async function(){
+  Q.items = [];
+  assert.strictEqual(await Q.flush(), true);
+});
+checkAsync('a flush already in progress does not double-send', async function(){
+  Q.items = [{qid:'y', action:'checkin', payload:{date:REF}}];
+  Q.busy = true;
+  assert.strictEqual(await Q.flush(), false);
+  assert.strictEqual(Q.pending(), 1);
+  Q.busy = false;
+  Q.items = [];
+});
+
+/* ------------------------------------------------------------------ */
 section('Twice-daily pain (prep_app model)');
 check('morning and evening collapse to one day in the streak', function(){
   setData({Checkins:full, Pain:[
@@ -581,6 +711,8 @@ check('malformed dates rejected, not coerced', function(){
 });
 
 /* ------------------------------------------------------------------ */
-console.log('\n' + '='.repeat(60));
-console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+runAsyncChecks().then(function(){
+  console.log('\n' + '='.repeat(60));
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+});

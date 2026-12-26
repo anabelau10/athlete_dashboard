@@ -51,13 +51,18 @@ const SCHEMA = {
 };
 
 // Tabs where a later write replaces the earlier row matching these columns,
-// rather than appending a duplicate. Sessions are deliberately absent: more
-// than one session per day is normal.
+// rather than appending a duplicate.
+//
+// Sessions key on session_id, not date, because more than one session per day
+// is normal. Keying them at all matters: a client retry after a lost response
+// would otherwise append the same session twice and inflate the load figures.
+// Every write is therefore idempotent.
 const UPSERT_KEYS = {
   Checkins:    ['date'],
   HealthDaily: ['date'],
   Creatine:    ['date'],
-  Pain:        ['date', 'time_of_day', 'area']
+  Pain:        ['date', 'time_of_day', 'area'],
+  Sessions:    ['session_id']
 };
 
 const DATE_COLUMNS = ['date', 'start_date', 'end_date', 'travel_start',

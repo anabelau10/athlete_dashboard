@@ -267,6 +267,12 @@ const CONFIG = {
     highLoadSrpe:       8,  // [HEURISTIC] what counts as a hard session
     highLoadAU:       600,  // [HEURISTIC] or this much session load
     hardRulePriorities:['A','B'], // [RULE] which comps trigger the 48h rule
+    // [RULE] Only these event types trigger a taper. A GB training weekend is
+    //   preparation, not a peak — cutting load before one would defeat its
+    //   purpose. Camps still count fully toward load, and still get their own
+    //   lighter "do not arrive already fatigued" rule the day before.
+    hardRuleTypes:['tournament','selection','trial'],
+    campEaseDays:      1,   // [HEURISTIC] days before a camp to avoid max load
 
     // Pain ------------------------------------------------------------------
     painPhysioDays:     3,  // [HEURISTIC] days persisting before suggesting
@@ -369,7 +375,8 @@ function fmt1(n){ return n===null ? '—' : (Math.round(n*10)/10).toFixed(1); }
 /* =========================================================================
    Store — credentials and the last successful fetch, device-local only.
    ========================================================================= */
-const KEY = { url:'ad.url', secret:'ad.secret', data:'ad.data', fetched:'ad.fetched', theme:'ad.theme' };
+const KEY = { url:'ad.url', secret:'ad.secret', data:'ad.data', fetched:'ad.fetched',
+              theme:'ad.theme', queue:'ad.queue' };
 const Store = {
   get:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
   set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
@@ -409,6 +416,64 @@ const API = {
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'write failed');
     return j;
+  }
+};
+
+/* =========================================================================
+   Write queue — adapted from the prep_app sync queue.
+
+   A check-in made on a pitch with no signal must not be lost. Every write goes
+   to a durable localStorage queue first and is only dropped once the server
+   confirms it. Items carry a stable id and every server write upserts on a key,
+   so a retry after a lost response cannot double-log.
+   ========================================================================= */
+function genId(){
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8);
+}
+
+const Queue = {
+  items:[],
+  busy:false,
+  lastError:'',
+
+  init:function(){ this.items = Store.getJSON(KEY.queue) || []; },
+  persist:function(){ Store.setJSON(KEY.queue, this.items); },
+  pending:function(){ return this.items.length; },
+
+  add:function(action, payload){
+    this.items.push({qid:genId(), action:action, payload:payload,
+                     queuedAt:new Date().toISOString()});
+    this.persist();
+  },
+
+  // Oldest first, stopping at the first failure so ordering is preserved and a
+  // dead endpoint is not hammered. Returns true only when fully drained.
+  flush:async function(){
+    if (this.busy) return false;
+    if (!this.items.length){ this.lastError=''; return true; }
+    if (!API.configured()){ this.lastError='Not connected — add your endpoint in Data.'; return false; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false){
+      this.lastError = 'Offline — queued, will send when you reconnect.';
+      return false;
+    }
+
+    this.busy = true;
+    try {
+      while (this.items.length){
+        try {
+          await API.post(this.items[0].action, this.items[0].payload);
+        } catch(err){
+          this.lastError = err.message;
+          return false;
+        }
+        this.items.shift();
+        this.persist();
+      }
+      this.lastError = '';
+      return true;
+    } finally {
+      this.busy = false;
+    }
   }
 };
 
@@ -530,8 +595,24 @@ function precompWindow(date){
   let hit = null;
   allComps().forEach(function(c){
     if (t.hardRulePriorities.indexOf(String(c.priority).toUpperCase()) === -1) return;
+    // A camp is not something you taper for.
+    const type = String(c.type || 'tournament').toLowerCase();
+    if (t.hardRuleTypes.indexOf(type) === -1) return;
     const d = diffDays(date, c.start_date);
     if (d !== null && d >= 0 && d <= span) hit = {comp:c, daysOut:d};
+  });
+  return hit;
+}
+
+// Training weekends and squad camps: heavy load you are preparing to absorb,
+// not peak for. Flagged so you do not arrive already emptied out.
+function campSoon(date){
+  const t = CONFIG.thresholds;
+  let hit = null;
+  allComps().forEach(function(c){
+    if (String(c.type || '').toLowerCase() !== 'camp') return;
+    const d = diffDays(date, c.start_date);
+    if (d !== null && d >= 0 && d <= t.campEaseDays) hit = {comp:c, daysOut:d};
   });
   return hit;
 }
@@ -757,6 +838,13 @@ function deriveFocus(rd, ref){
   if (isTravelDay(ref)) return {
     text:'Travel day. Move, do not train.',
     why:'Prolonged sitting stiffens tissue and disrupts sleep; light movement helps, while hard load on top of travel stress delays recovery.'
+  };
+  const camp = campSoon(ref);
+  if (camp) return {
+    text: camp.daysOut===0
+      ? camp.comp.name + ' is today. The camp is the session.'
+      : 'Keep tomorrow in the tank — ' + camp.comp.name + ' is a heavy weekend.',
+    why:'A squad weekend is two days of high pitch load, so the value comes from being able to complete it well. This is not a taper: fitness still matters, but arriving pre-fatigued wastes the exposure.'
   };
   const f = rd.fired[0];
   if (!f) {
@@ -1043,6 +1131,8 @@ function renderToday(){
       + '<span class="badge" style="border-color:var(--accent);color:var(--accent)">Priority '+esc(comp.priority||'?')+'</span>'
       + (comp.date_status && comp.date_status!=='confirmed'
           ? '<span class="badge" style="border-color:var(--mod);color:var(--mod)">'+esc(comp.date_status)+' date</span>' : '')
+      + (String(comp.type).toLowerCase()==='camp'
+          ? '<span class="badge" style="border-color:var(--c-mob);color:var(--c-mob)">camp \u00B7 no taper</span>' : '')
       + (travel?'<span class="badge" style="border-color:var(--hold);color:var(--hold)">travel day</span>':'')
       + '</div>';
   }
@@ -1293,42 +1383,79 @@ async function saveCheckin(){
   CI.y_modality     = g('y_modality');
   CI.y_label        = g('y_label');
 
-  if (!API.configured()){ msg.textContent = 'Not connected. Open the Data tab and add your endpoint.'; return; }
   btn.disabled = true; msg.textContent = 'Saving\u2026';
 
-  try{
-    await API.post('checkin', {
-      date:CI.date, sleep_hours:CI.sleep_hours, sleep_quality:CI.sleep_quality,
-      energy:CI.energy, soreness:CI.soreness, stress:CI.stress,
-      hrv_sdnn_ms:CI.hrv_sdnn_ms, resting_hr_bpm:CI.resting_hr_bpm,
-      illness:CI.illness, notes:CI.notes, source:'manual'
-    });
+  // Queue first, apply locally second, send third. In that order the entry
+  // survives a closed tab, a dead endpoint or no signal at all.
+  const writes = [];
+  writes.push(['checkin', {
+    date:CI.date, sleep_hours:CI.sleep_hours, sleep_quality:CI.sleep_quality,
+    energy:CI.energy, soreness:CI.soreness, stress:CI.stress,
+    hrv_sdnn_ms:CI.hrv_sdnn_ms, resting_hr_bpm:CI.resting_hr_bpm,
+    illness:CI.illness, notes:CI.notes, source:'manual'
+  }]);
 
-    if (CI.pain_area && CI.pain_severity !== null){
-      await API.post('pain', {
-        date:CI.date, time_of_day:CI.pain_time, area:CI.pain_area,
-        severity:CI.pain_severity, quality:CI.pain_quality,
-        limits_training:CI.pain_limits, notes:''
-      });
-    }
-
-    if (CI.y_minutes !== null && CI.y_srpe !== null){
-      await API.post('session', {
-        session_id:'S-'+Date.now(), date:addDays(CI.date,-1), modality:CI.y_modality,
-        label:CI.y_label, planned_minutes:'', planned_srpe:'',
-        completed_minutes:CI.y_minutes, completed_srpe:CI.y_srpe,
-        status:'completed', notes:''
-      });
-    }
-
-    await refresh();
-    msg.textContent = 'Saved.';
-    setTab('today');
-  } catch(err){
-    msg.textContent = 'Could not save: ' + err.message + '. Your entries are still on screen.';
-  } finally {
-    btn.disabled = false;
+  if (CI.pain_area && CI.pain_severity !== null){
+    writes.push(['pain', {
+      date:CI.date, time_of_day:CI.pain_time, area:CI.pain_area,
+      severity:CI.pain_severity, quality:CI.pain_quality,
+      limits_training:CI.pain_limits, notes:''
+    }]);
   }
+
+  if (CI.y_minutes !== null && CI.y_srpe !== null){
+    writes.push(['session', {
+      session_id:'S-'+genId(), date:addDays(CI.date,-1), modality:CI.y_modality,
+      label:CI.y_label, planned_minutes:'', planned_srpe:'',
+      completed_minutes:CI.y_minutes, completed_srpe:CI.y_srpe,
+      status:'completed', notes:''
+    }]);
+  }
+
+  writes.forEach(function(w){ Queue.add(w[0], w[1]); applyLocally(w[0], w[1]); });
+
+  const drained = await Queue.flush();
+  btn.disabled = false;
+
+  if (drained){
+    try { await refresh(); } catch(e){}
+    msg.textContent = 'Saved.';
+  } else {
+    msg.textContent = 'Saved on this device \u00B7 ' + Queue.pending()
+      + ' waiting to sync. ' + Queue.lastError;
+  }
+  setTab('today');
+}
+
+// Mirror a queued write into the in-memory copy so the dashboard reflects it
+// straight away, including offline. A later server fetch overwrites this with
+// the authoritative version.
+function applyLocally(action, payload){
+  const spec = {
+    checkin: ['Checkins', ['date']],
+    pain:    ['Pain',     ['date','time_of_day','area']],
+    session: ['Sessions', ['session_id']],
+    health:  ['HealthDaily', ['date']],
+    test:    ['Tests',    ['date','test_id']]
+  }[action];
+  if (!spec) return;
+
+  const tab = spec[0], keys = spec[1];
+  if (!Array.isArray(DATA[tab])) DATA[tab] = [];
+
+  // Stringify to match the Sheet, which returns every cell as display text.
+  const row = {};
+  Object.keys(payload).forEach(function(k){
+    row[k] = payload[k] === null || payload[k] === undefined ? '' : String(payload[k]);
+  });
+
+  const idx = DATA[tab].findIndex(function(r){
+    return keys.every(function(k){ return String(r[k]) === String(row[k]); });
+  });
+  if (idx > -1) DATA[tab][idx] = Object.assign({}, DATA[tab][idx], row);
+  else DATA[tab].push(row);
+
+  Store.setJSON(KEY.data, DATA);
 }
 
 /* ---- Load -------------------------------------------------------------- */
@@ -2016,8 +2143,13 @@ function render(){
   document.getElementById('hdr-date').textContent = prettyDate(today());
   const f = Store.get(KEY.fetched);
   const sync = document.getElementById('hdr-sync');
-  if (!API.configured()) sync.textContent = 'not connected';
-  else if (!f) sync.textContent = 'never synced';
+  // Unsent writes outrank fetch age: the thing you need to know is that
+  // something of yours has not landed yet.
+  const waiting = Queue.pending();
+  sync.style.color = waiting ? 'var(--mod)' : '';
+  if (waiting)                sync.textContent = waiting + ' waiting to sync';
+  else if (!API.configured()) sync.textContent = 'not connected';
+  else if (!f)                sync.textContent = 'never synced';
   else {
     const mins = Math.round((Date.now()-new Date(f))/60000);
     sync.textContent = mins<1 ? 'synced just now'
@@ -2054,6 +2186,13 @@ function initTheme(){
 
 function init(){
   initTheme();
+  Queue.init();
+  // Anything stranded by a closed tab or a dead signal goes out now, and again
+  // whenever the device comes back online.
+  Queue.flush().then(function(sent){ if (sent && Queue.pending()===0) render(); });
+  window.addEventListener('online', function(){
+    Queue.flush().then(function(){ refresh().catch(function(){ render(); }); });
+  });
   document.querySelectorAll('nav.tabs button').forEach(function(b){
     b.onclick = function(){ setTab(b.getAttribute('data-tab')); };
   });
