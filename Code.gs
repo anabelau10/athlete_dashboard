@@ -266,6 +266,24 @@ function doPost(e) {
     }
   }
 
+  // Bulk upsert, used by the Apple Health importer. A year of daily summaries
+  // sent one request at a time would take several minutes; this merges the
+  // whole set in memory and writes the tab back in a single call.
+  if (body.action === 'health_bulk') {
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(30000);
+      const incoming = (body.payload && body.payload.rows) || [];
+      if (!incoming.length) return json({ ok: false, error: 'no rows supplied' });
+      const n = bulkUpsert('HealthDaily', incoming, ['date']);
+      return json({ ok: true, written: n, serverTime: new Date().toISOString() });
+    } catch (err) {
+      return json({ ok: false, error: String(err) });
+    } finally {
+      try { lock.releaseLock(); } catch (ignored) {}
+    }
+  }
+
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
@@ -320,6 +338,58 @@ function writeRow(tab, payload, keyColumns) {
     }
   }
   sheet.appendRow(row);
+}
+
+/**
+ * Merge many rows into a tab in one write.
+ *
+ * Existing rows win on fields the incoming row leaves blank, so a re-import of
+ * a narrower export cannot blank out data already present.
+ */
+function bulkUpsert(tab, incoming, keyColumns) {
+  const sheet = getSS().getSheetByName(tab);
+  if (!sheet) throw new Error('missing tab: ' + tab + ' — run setupSheet');
+
+  const headers = SCHEMA[tab];
+  const keyOf = function (obj) {
+    return keyColumns.map(function (k) { return String(obj[k] === undefined ? '' : obj[k]); }).join('\u0000');
+  };
+
+  const existing = sheet.getLastRow() > 1
+    ? sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues()
+    : [];
+
+  const merged = [];
+  const index = {};
+  existing.forEach(function (row) {
+    if (row.join('') === '') return;
+    const obj = {};
+    headers.forEach(function (h, i) { obj[h] = row[i]; });
+    index[keyOf(obj)] = merged.length;
+    merged.push(obj);
+  });
+
+  incoming.forEach(function (row) {
+    const k = keyOf(row);
+    if (index[k] === undefined) {
+      index[k] = merged.length;
+      merged.push(row);
+    } else {
+      const target = merged[index[k]];
+      headers.forEach(function (h) {
+        if (row[h] !== undefined && row[h] !== null && row[h] !== '') target[h] = row[h];
+      });
+    }
+  });
+
+  merged.sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
+
+  const out = merged.map(function (o) {
+    return headers.map(function (h) { return o[h] === undefined || o[h] === null ? '' : o[h]; });
+  });
+  if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).clearContent();
+  if (out.length) sheet.getRange(2, 1, out.length, headers.length).setValues(out);
+  return out.length;
 }
 
 function updateSessionById(payload) {

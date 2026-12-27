@@ -1655,6 +1655,15 @@ function renderData(){
     + Object.keys(EMPTY).map(function(k){ return k+' '+rows(k).length; }).join(' \u00B7 ')
     + '</div></div>';
 
+  h += '<div class="card"><h2>Apple Health</h2>'
+    + '<div class="small" style="margin-bottom:8px">'
+    + 'Backfill history from an Apple Health export. Parsed in your browser; the file is never uploaded.'
+    + '</div>'
+    + '<a class="cta" href="./health-import.html" style="display:block;text-decoration:none">Import an export</a>'
+    + '<div class="xsmall muted" style="margin-top:8px">'
+    + 'An HRV baseline needs ' + CONFIG.thresholds.minDaysForHRV + ' nights, so importing history is the '
+    + 'difference between a usable SDNN baseline now and one in a month.</div></div>';
+
   const issues = auditDates();
   h += '<div class="card"><h2>Data integrity</h2>'
     + (issues.length

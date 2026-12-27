@@ -11,6 +11,7 @@ const SHELL = 'shell-' + VERSION;
 const SHELL_FILES = [
   './',
   './index.html',
+  './health-import.html',
   './manifest.webmanifest',
   './icon-180.png',
   './icon-192.png',
